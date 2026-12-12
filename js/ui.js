@@ -14,7 +14,7 @@
     const a = Math.abs(x);
     return (a >= 1e5 || a < 1e-3) ? x.toExponential(d).replace(".", ",") : f(x, d);
   };
-  const csvNum = x => (typeof x === "number") ? String(+x.toPrecision(10)).replace(".", ",") : String(x ?? "");
+  const csvNum = x => (x && typeof x === "object") ? csvNum(x.v) : (typeof x === "number") ? String(+x.toPrecision(10)).replace(".", ",") : String(x ?? "");
 
   /* ---------------- lectura de vectores ---------------- */
   function leerNumero(s) {
@@ -38,7 +38,7 @@
     return {
       N, grado: $("#grado").value.trim().toUpperCase(),
       a: leerNumero($("#a").value), beta: leerNumero($("#beta").value || "1"),
-      h: leerVector($("#h").value), n: leerVector($("#n").value), m: leerVector($("#m").value),
+      h: leerColumna("h"), n: leerColumna("n"), m: leerColumna("m"),
       suelo: $("#suelo").value, zona: Number($("#zona").value), categoria: $("#categoria").value,
       normas: [...document.querySelectorAll("input[name=norma]:checked")].map(x => x.value),
       nModos: nm === "" ? N : Number(nm),
@@ -66,12 +66,40 @@
     const tb = h("tbody");
     filas.forEach((r, i) => {
       const tr = h("tr", opciones.claseFila ? { class: opciones.claseFila(r, i) || "" } : {});
-      r.forEach((v, j) => tr.append(h("td", typeof v === "number" ? {} : { class: "txt" }, typeof v === "number" ? (fmts && fmts[j] ? fmts[j](v) : f(v)) : String(v))));
+      r.forEach((v, j) => {
+        if (v && typeof v === "object") tr.append(h("td", {}, f(v.v, v.d)));            // {v, d}: decimales por celda
+        else if (typeof v === "number") tr.append(h("td", {}, fmts && fmts[j] ? fmts[j](v) : f(v)));
+        else tr.append(h("td", { class: "txt", html: String(v) }));
+      });
       tb.append(tr);
     });
     t.append(tb);
     const btn = h("button", { type: "button", class: "csv", onclick: () => descargarCSV([TABLAS[id]], nombreArchivo(titulo)) }, "CSV");
     return h("div", { class: "bloque-tabla" }, h("div", { class: "titulo-tabla" }, h("h4", { html: titulo }), btn), h("div", { class: "scroll" }, t));
+  }
+  /** Matriz en notación matemática:  SÍMBOLO = 10^k × [ ... ]  [unidad] */
+  function matrizMat(titulo, simbolo, A, unidad, dec, pisos) {
+    const n = A.length;
+    TABLAS.push({ titulo: `${titulo}: ${simbolo} [${unidad}]`, encabezados: ["", ...A[0].map((_, j) => "col " + (j + 1))], filas: A.map((r, i) => ["fila " + (i + 1), ...r]) });
+    const id = TABLAS.length - 1;
+    const maxAbs = Math.max(...A.flat().map(Math.abs));
+    let k = 0;
+    if (maxAbs >= 1e4 || (maxAbs > 0 && maxAbs < 1e-2)) k = Math.floor(Math.log10(maxAbs));
+    const esc = Math.pow(10, k);
+    const sup = String(k).split("").map(c => "⁰¹²³⁴⁵⁶⁷⁸⁹⁻"["0123456789-".indexOf(c)]).join("");
+    const d = k !== 0 ? 4 : dec;
+    const t = h("table", { class: "mat-tabla" });
+    t.append(h("tr", {}, h("td", { class: "mat-idx" }, ""), A[0].map((_, j) => h("td", { class: "mat-idx" }, String(j + 1)))));
+    A.forEach((r, i) => t.append(h("tr", {}, h("td", { class: "mat-idx" }, String(i + 1)),
+      r.map((x, j) => h("td", { class: (x === 0 ? "cero" : "") + (i === j && simbolo !== "Φ" ? " diag" : "") }, x === 0 ? "0" : f(x / esc, d))))));
+    const btn = h("button", { type: "button", class: "csv", onclick: () => descargarCSV([TABLAS[id]], nombreArchivo(simbolo + "_" + titulo)) }, "CSV");
+    return h("div", { class: "mat" },
+      h("div", { class: "titulo-tabla" }, h("h4", { html: titulo }), btn),
+      h("div", { class: "mat-expr" },
+        h("span", { class: "mat-sim" }, simbolo, " ="),
+        k !== 0 ? h("span", { class: "mat-fac" }, "10" + sup + " ×") : null,
+        h("div", { class: "scroll" }, h("div", { class: "mat-cuerpo" }, t)),
+        h("span", { class: "mat-uni" }, "[" + unidad + "]")));
   }
   const limpiarHTML = s => String(s).replace(/<sub>(.*?)<\/sub>/g, "$1").replace(/<sup>(.*?)<\/sup>/g, "^$1").replace(/<[^>]+>/g, "");
   const nombreArchivo = s => limpiarHTML(s).normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^\w]+/g, "_").replace(/^_|_$/g, "").slice(0, 60) + ".csv";
@@ -96,29 +124,28 @@
     const pisos = [...Array(N).keys()].map(i => i + 1);
 
     /* a) Propiedades */
-    const sa = h("section", { id: "sec-prop", class: "card" }, h("h2", {}, "a) Propiedades del modelo"));
+    const sa = h("section", { id: "sec-prop", class: "card panel" }, h("h2", {}, "a) Propiedades del modelo"));
     sa.append(tabla("Propiedades generales", ["Propiedad", "Valor", "Unidad"], [
-      ["Grado del hormigón", d.grado, "–"],
-      ["f'c", p.fc, "MPa"],
-      ["E<sub>c</sub> = 4700√f'c", p.EcMPa, "MPa"],
-      ["Lado de columna a", d.a, "cm"],
-      ["β (inercia efectiva)", d.beta, "–"],
-      ["I = β a⁴/12", p.I, "m⁴"],
-      ["Masa total Σm<sub>i</sub>", p.masaTotal, "t"],
-      ["Peso sísmico P = Σm<sub>i</sub>·g", p.P, "kN"],
-      ["Altura total H", p.H[N - 1], "m"]
-    ], [null, x => fe(x, 4), null]));
+      ["Grado del hormigón (NCh170)", d.grado, "–"],
+      ["f'c", { v: p.fc, d: 0 }, "MPa"],
+      ["E<sub>c</sub> = 4700·√f'c", { v: p.EcMPa, d: 1 }, "MPa"],
+      ["Lado de columna a", { v: d.a, d: 1 }, "cm"],
+      ["β (inercia efectiva)", { v: d.beta, d: 2 }, "–"],
+      ["I = β·a⁴/12", { v: p.I, d: 6 }, "m⁴"],
+      ["Masa total Σm<sub>i</sub>", { v: p.masaTotal, d: 2 }, "t"],
+      ["Peso sísmico P = Σm<sub>i</sub>·g", { v: p.P, d: 1 }, "kN"],
+      ["Altura total H", { v: p.H[N - 1], d: 2 }, "m"]
+    ]));
     sa.append(tabla("Rigidez lateral por piso  k<sub>i</sub> = n<sub>i</sub>·12E<sub>c</sub>I/h<sub>i</sub>³",
       ["Piso", "h<sub>i</sub> [m]", "Cota H<sub>i</sub> [m]", "n<sub>i</sub> [–]", "m<sub>i</sub> [t]", "k<sub>i</sub> [kN/m]"],
       pisos.map(i => [i, d.h[i - 1], p.H[i - 1], d.n[i - 1], d.m[i - 1], p.k[i - 1]]),
       [x => f(x, 0), x => f(x, 2), x => f(x, 2), x => f(x, 0), x => f(x, 2), x => f(x, 1)]));
-    const matriz = (titulo, A, u) => tabla(titulo, ["", ...pisos.map(j => "GDL " + j)], A.map((row, i) => ["GDL " + (i + 1), ...row]), [null, ...pisos.map(() => x => f(x, u))], { clase: "matriz" });
-    sa.append(matriz("Matriz de masa M [t]", p.M, 2));
-    sa.append(matriz("Matriz de rigidez K [kN/m]", p.K, 1));
+    const matriz = (titulo, A, u, simbolo, unidad) => matrizMat(titulo, simbolo, A, unidad, u, pisos);
+    sa.append(h("div", { class: "fila-mat" }, matriz("Matriz de masa", p.M, 2, "M", "t"), matriz("Matriz de rigidez", p.K, 1, "K", "kN/m")));
     cont.append(sa);
 
     /* b) Análisis modal */
-    const sb = h("section", { id: "sec-modal", class: "card" }, h("h2", {}, "b) Análisis modal"));
+    const sb = h("section", { id: "sec-modal", class: "card panel" }, h("h2", {}, "b) Análisis modal"));
     const nM = d.nModos;
     if (mo.pctAcum[nM - 1] < 90) sb.append(h("div", { class: "alerta" }, `⚠ Los ${nM} modo(s) considerados suman solo ${f(mo.pctAcum[nM - 1], 1)} % de la masa total (< 90 %). Considere más modos.`));
     else sb.append(h("div", { class: "ok" }, `✔ Los ${nM} modo(s) considerados suman ${f(mo.pctAcum[nM - 1], 1)} % de la masa total (≥ 90 %).`));
@@ -128,8 +155,7 @@
       [x => f(x, 0), x => f(x, 3), x => f(x, 3), x => f(x, 4), x => f(x, 4), x => f(x, 3), x => f(x, 2), x => f(x, 2)],
       { claseFila: (row, i) => i === mo.nMax ? "destacada" : "" }));
     sb.append(h("p", { html: `<b>T* = ${f(mo.Tast, 4)} s</b> (modo ${mo.nMax + 1}, el de mayor masa traslacional equivalente).` }));
-    sb.append(tabla("Matriz modal normalizada Φ (Φᵀ M Φ = I) [1/√t]", ["Piso", ...pisos.map(n => "φ<sub>" + n + "</sub>")],
-      pisos.map(i => [i, ...mo.Phi[i - 1]]), [x => f(x, 0), ...pisos.map(() => x => f(x, 5))], { clase: "matriz" }));
+    sb.append(matriz("Matriz modal normalizada (Φᵀ M Φ = I); columna n = φ<sub>n</sub>, fila i = piso i", mo.Phi, 5, "Φ", "1/√t"));
     // Comprobaciones internas
     const ck = mo.checks;
     sb.append(h("h3", {}, "Comprobaciones internas"));
@@ -138,8 +164,7 @@
       ["Φᵀ K Φ = Ω² (diagonal con ω²)", "ver matriz", ck.errKPhi, ck.errKPhi < 1e-8 ? "✔ cumple" : "✘ revisar"],
       ["Σ M*n = Σ mi", `${f(ck.sumMstar, 4)} t vs ${f(ck.masaTotal, 4)} t`, ck.errMasa, ck.errMasa < 1e-8 ? "✔ cumple" : "✘ revisar"]
     ], [null, null, x => x.toExponential(2).replace(".", ","), null]));
-    sb.append(matriz("Φᵀ M Φ [–]", ck.PMP, 6));
-    sb.append(matriz("Φᵀ K Φ [rad²/s²]  (diagonal = ω<sub>n</sub>²)", ck.PKP, 3));
+    sb.append(h("div", { class: "fila-mat" }, matriz("Comprobación ortonormalidad", ck.PMP.map(r => r.map(x => Math.abs(x) < 1e-12 ? 0 : x)), 4, "ΦᵀMΦ", "–"), matriz("Comprobación (diagonal = ω<sub>n</sub>²)", ck.PKP.map(r => r.map(x => Math.abs(x) < 1e-9 * Math.max(...mo.w2) ? 0 : x)), 2, "ΦᵀKΦ", "rad²/s²")));
     if (N === 2 && d.h[0] === d.h[1] && d.n[0] === d.n[1] && d.m[0] === d.m[1]) {
       const wk = Math.sqrt(p.k[0] / d.m[0]);
       sb.append(tabla("Caso analítico de 2 pisos: ω₁ = 0,618√(k/m), ω₂ = 1,618√(k/m)", ["", "Programa [rad/s]", "Fórmula [rad/s]", "Coef. exacto", "Dif. [%]"], [
@@ -151,7 +176,7 @@
     cont.append(sb);
 
     /* c) Parámetros espectrales */
-    const sc = h("section", { id: "sec-esp", class: "card" }, h("h2", {}, "c) Parámetros espectrales por norma"));
+    const sc = h("section", { id: "sec-esp", class: "card panel" }, h("h2", {}, "c) Parámetros espectrales por norma"));
     sc.append(tabla("Parámetros normativos del edificio", ["Parámetro", ...r.normas.map(x => x.nombre)], [
       ["Zona / A0 [g]", ...r.normas.map(x => `Zona ${d.zona} / ${f(x.ctx.A0, 2)}`)],
       ["Suelo", ...r.normas.map(x => x.ctx.suelo)],
@@ -167,28 +192,31 @@
       ["R*", ...r.normas.map(x => x.ctx.Rast)]
     ], [null, ...r.normas.map(() => x => f(x, 3))]));
     r.normas.forEach(nr => {
+      const caja = h("div", { "data-norma": nr.id });
       const cols = ["Modo", "T<sub>n</sub> [s]", "Forma " + nr.formaNombre + " [–]", "Sa elástico [g]", "Sa diseño [g]", "Sde elástico [cm]", "Sd diseño [cm]"];
       if (nr.id === "n2026") cols.splice(6, 0, "Cd* [–]");
-      sc.append(tabla(`${nr.nombre}: espectro por modo (R* = ${f(nr.ctx.Rast, 3)})`, cols,
+      caja.append(tabla(`${nr.nombre}: espectro por modo (R* = ${f(nr.ctx.Rast, 3)})`, cols,
         nr.modos.map(m => {
           const row = [m.n, m.T, m.forma, m.SaE, m.Sa, m.SdeE * 100, m.Sd * 100];
           if (nr.id === "n2026") row.splice(6, 0, m.Cd);
           return row;
         }), [x => f(x, 0), x => f(x, 4), x => f(x, 4), x => f(x, 4), x => f(x, 4), x => f(x, 4), x => f(x, 4), x => f(x, 4)]));
+      sc.append(caja);
     });
     sc.append(h("p", { class: "nota", html: "Sd de diseño: NCh433 Of.96 usa S<sub>d</sub> = (T<sub>n</sub>/2π)²·S<sub>a</sub>·g; D.S. 117 y NCh433:2026 usan S<sub>de</sub> evaluado con R*, es decir S<sub>d</sub> = S<sub>de</sub>·I/R*. Las fuerzas se calculan siempre con S<sub>a</sub> de diseño." }));
     cont.append(sc);
 
     /* d) Respuesta combinada SRSS */
-    const sd = h("section", { id: "sec-resp", class: "card" }, h("h2", {}, "d) Respuesta combinada (SRSS)"));
+    const sd = h("section", { id: "sec-resp", class: "card panel" }, h("h2", {}, "d) Respuesta combinada (SRSS)"));
     r.normas.forEach(nr => {
       const rs = nr.res;
-      sd.append(h("h3", {}, nr.nombre));
-      sd.append(tabla(`${nr.nombre}: respuesta por piso (SRSS, ${nr.nModos} modos, sin escalar)`,
+      const caja = h("div", { "data-norma": nr.id }, h("h3", {}, nr.nombre));
+      sd.append(caja);
+      caja.append(tabla(`${nr.nombre}: respuesta por piso (SRSS, ${nr.nModos} modos, sin escalar)`,
         ["Piso", "Desplazamiento u<sub>i</sub> [cm]", "Deriva Δ<sub>i</sub> [cm]", "Δ<sub>i</sub>/h<sub>i</sub> [–]", "Fuerza lateral F<sub>i</sub> [kN]", "Corte V<sub>i</sub> [kN]"],
         pisos.map(i => [i, rs.u[i - 1] * 100, rs.drift[i - 1] * 100, rs.driftRel[i - 1], rs.F[i - 1], rs.V[i - 1]]),
         [x => f(x, 0), x => f(x, 4), x => f(x, 4), x => f(x, 6), x => f(x, 2), x => f(x, 2)]));
-      sd.append(tabla(`${nr.nombre}: resultados globales`, ["Resultado", "SRSS", "ABSSUM (referencia)", "Unidad"], [
+      caja.append(tabla(`${nr.nombre}: resultados globales`, ["Resultado", "SRSS", "ABSSUM (referencia)", "Unidad"], [
         ["Corte basal Q0", rs.Q0, rs.Q0abs, "kN"],
         ["Q0/P", rs.Q0 / p.P, rs.Q0abs / p.P, "–"],
         ["Momento volcante basal M0", rs.M0, "–", "kN·m"],
@@ -199,10 +227,10 @@
     cont.append(sd);
 
     /* e) Verificaciones */
-    const se = h("section", { id: "sec-verif", class: "card" }, h("h2", {}, "e) Verificaciones normativas"));
+    const se = h("section", { id: "sec-verif", class: "card panel" }, h("h2", {}, "e) Verificaciones normativas"));
     r.normas.forEach(nr => {
       const v = nr.verif, rs = nr.res;
-      const caja = h("div", { class: "verif" }, h("h3", {}, nr.nombre));
+      const caja = h("div", { class: "verif", "data-norma": nr.id }, h("h3", {}, nr.nombre));
       const clQmin = { of96: "NCh433 Of.96 6.3.7.1", ds117: "NCh433 Of.96 6.3.7.1 (supletoria)", n2026: "NCh433:2026 6.3.6.1" }[nr.id];
       const clQmax = { of96: "NCh433 Of.96 6.3.7.2 / Tabla 6.4", ds117: "NCh433 Of.96 6.3.7.2 / Tabla 6.4 (supletoria)", n2026: "NCh433:2026 6.3.6.2 / Tabla 9" }[nr.id];
       const clDer = { of96: "NCh433 Of.96 5.9.2", ds117: "NCh433 Of.96 5.9.2 (supletoria)", n2026: "NCh433:2026 5.9.2 / Tabla 5" }[nr.id];
@@ -227,7 +255,7 @@
     cont.append(se);
 
     /* f) Gráficos */
-    const sf = h("section", { id: "sec-graf", class: "card" }, h("h2", {}, "f) Gráficos"));
+    const sf = h("section", { id: "sec-graf", class: "card panel" }, h("h2", {}, "f) Gráficos"));
     const grid = h("div", { class: "graficos" });
     const Tmax = Math.max(3, mo.T[0] * 1.2);
     const Ts = Array.from({ length: 301 }, (_, i) => 0.001 + i * Tmax / 300);
@@ -273,7 +301,7 @@
     cont.append(sf);
 
     /* Trazabilidad */
-    const st = h("section", { id: "sec-traz", class: "card" }, h("h2", {}, "Trazabilidad normativa"));
+    const st = h("section", { id: "sec-traz", class: "card panel" }, h("h2", {}, "Trazabilidad normativa"));
     st.append(h("p", { class: "nota" }, "Cada parámetro normativo usado por el programa, con su norma, tabla o cláusula de origen. ✔ = revisado contra el texto oficial; ⚠ = pendiente de confirmar por el grupo."));
     const filasT = [
       ...HORMIGON.fuentes.map(x => ["Hormigón", ...x]),
@@ -284,7 +312,7 @@
     cont.append(st);
 
     /* Memoria de cálculo */
-    const sm = h("section", { id: "sec-mem", class: "card" }, h("h2", {}, "Memoria de cálculo paso a paso"));
+    const sm = h("section", { id: "sec-mem", class: "card panel" }, h("h2", {}, "Memoria de cálculo paso a paso"));
     const selModo = h("select", { id: "memModo" }, pisos.map(n => h("option", { value: n }, "Modo " + n)));
     const selPiso = h("select", { id: "memPiso" }, pisos.map(i => h("option", { value: i }, "Piso " + i)));
     const selNorma = h("select", { id: "memNorma" }, r.normas.map((nr, k) => h("option", { value: k }, nr.nombre)));
@@ -295,8 +323,14 @@
     cont.append(sm);
     actualizar();
 
-    $("#indice").hidden = false;
+    // pestañas por norma en las secciones c), d) y e)
+    ["#sec-esp", "#sec-resp", "#sec-verif"].forEach(sel => pestanasNorma($(sel), r));
+    cont.prepend(resumen(r));
+    document.querySelectorAll("#menu a.req").forEach(a => a.classList.add("listo"));
+    const todos = r.normas.every(nr => nr.verif.cumpleDeriva);
+    const b = $("#badgeVerif"); b.textContent = todos ? "✔" : "✘"; b.className = "badge " + (todos ? "bien" : "mal");
     $("#exportarTodo").disabled = false;
+    mostrarPanel(PANEL_ACTUAL);
   }
 
   /* ---------------- memoria de cálculo ---------------- */
@@ -355,6 +389,134 @@
     return li.join("").replace(/·/g, " · ");
   }
 
+  /* ---------------- navegación lateral ---------------- */
+  let PANEL_ACTUAL = "entrada";
+  function mostrarPanel(id) {
+    if (!document.getElementById(id)) id = "entrada";
+    PANEL_ACTUAL = id;
+    document.querySelectorAll(".panel").forEach(p => p.classList.toggle("activo", p.id === id));
+    document.querySelectorAll("#menu a").forEach(a => a.classList.toggle("activo", a.dataset.panel === id));
+    window.scrollTo({ top: 0 });
+    if (location.hash !== "#" + id) history.replaceState(null, "", "#" + id);
+  }
+  document.querySelectorAll("#menu a").forEach(a => a.addEventListener("click", e => {
+    e.preventDefault();
+    if (a.classList.contains("req") && !a.classList.contains("listo")) return;
+    mostrarPanel(a.dataset.panel);
+  }));
+
+  /* Pestañas "Todas / norma" dentro de una sección */
+  function pestanasNorma(sec, r) {
+    if (r.normas.length < 2) return;
+    const cajas = [...sec.querySelectorAll("[data-norma]")];
+    const barra = h("div", { class: "pestanas" });
+    const activar = id => {
+      barra.querySelectorAll("button").forEach(b => b.classList.toggle("activo", b.dataset.id === id));
+      cajas.forEach(c => c.hidden = !(id === "todas" || c.dataset.norma === id));
+    };
+    [["todas", "Todas"], ...r.normas.map(nr => [nr.id, nr.nombre])].forEach(([id, txt]) =>
+      barra.append(h("button", { type: "button", "data-id": id, onclick: () => activar(id) }, txt)));
+    sec.querySelector("h2").after(barra);
+    activar(r.normas[0].id);
+  }
+
+  /* Panel de resumen */
+  function resumen(r) {
+    const d = r.datos, p = r.prop, mo = r.mod, N = d.N;
+    const sec = h("section", { id: "resumen", class: "card panel" }, h("h2", {}, "Resumen"));
+    sec.append(h("div", { class: "kpis" },
+      kpi("Pisos", N, ""), kpi("Altura total", f(p.H[N - 1], 2), "m"), kpi("Peso sísmico P", f(p.P, 0), "kN"),
+      kpi("T₁", f(mo.T[0], 3), "s"), kpi("T*", f(mo.Tast, 3), "s"),
+      kpi("Masa en " + d.nModos + " modos", f(mo.pctAcum[d.nModos - 1], 1), "%", mo.pctAcum[d.nModos - 1] < 90 ? "mal" : "")));
+    const grid = h("div", { class: "tarjetas" });
+    r.normas.forEach(nr => {
+      const v = nr.verif, rs = nr.res;
+      grid.append(h("div", { class: "tarjeta " + (v.cumpleDeriva ? "bien" : "mal") },
+        h("div", { class: "tarjeta-tit" }, nr.nombre, h("span", { class: "sello" }, v.cumpleDeriva ? "CUMPLE" : "NO CUMPLE")),
+        h("dl", {},
+          h("dt", {}, "R*"), h("dd", {}, f(nr.ctx.Rast, 3)),
+          h("dt", {}, "Corte basal Q0"), h("dd", {}, `${f(rs.Q0, 1)} kN (Q0/P = ${f(rs.Q0 / p.P, 3)})`),
+          h("dt", {}, "Qmin / Qmax"), h("dd", {}, `${f(v.Qmin, 1)} / ${f(v.Qmax, 1)} kN`),
+          h("dt", {}, "Escala por Qmin"), h("dd", {}, v.fMin > 1 ? "×" + f(v.fMin, 3) : "no"),
+          h("dt", {}, "Momento volcante M0"), h("dd", {}, `${f(rs.M0, 0)} kN·m`),
+          h("dt", {}, "Desplazamiento techo"), h("dd", {}, `${f(rs.techo * 100 * v.fMin, 3)} cm`),
+          h("dt", {}, "Deriva máxima"), h("dd", {}, `${f(v.driftMax, 5)} (piso ${v.pisoCritico}) · límite ${f(v.limite, 4)}`),
+          ...(v.deltaU !== null ? [h("dt", {}, "δu techo"), h("dd", {}, `${f(v.deltaU * 100, 2)} cm`)] : [])
+        )));
+    });
+    sec.append(grid);
+    sec.append(h("p", { class: "nota" }, "Use la barra lateral para ver el detalle de cada paso del análisis."));
+    return sec;
+  }
+  function kpi(t, v, u, cl = "") {
+    return h("div", { class: "kpi " + cl }, h("span", { class: "kpi-t" }, t), h("span", { class: "kpi-v" }, String(v), h("small", {}, " " + u)));
+  }
+
+  /* ---------------- tabla editable de pisos ---------------- */
+  function filasTabla() { return [...document.querySelectorAll("#tablaPisos tbody tr")]; }
+  function leerColumna(k) { // devuelve vector ordenado piso 1..N
+    return filasTabla().map(tr => leerNumero(tr.querySelector(`input[data-k="${k}"]`).value)).reverse();
+  }
+  function escribirTabla(N, vals) { // vals = {h:[], n:[], m:[]} piso 1..N
+    const tb = $("#tablaPisos tbody"); tb.innerHTML = "";
+    if (!(N >= 1 && N <= 50)) return;
+    for (let i = N; i >= 1; i--) {
+      const celda = (k) => {
+        const v = vals[k][i - 1];
+        return h("td", {}, h("input", { type: "text", inputmode: "decimal", "data-k": k, value: (v === undefined || Number.isNaN(v)) ? "" : String(v).replace(".", ",") }));
+      };
+      tb.append(h("tr", {}, h("td", {}, String(i)), celda("h"), celda("n"), celda("m"), h("td", { class: "cota" }, "")));
+    }
+    actualizarCotas();
+  }
+  function actualizarCotas() {
+    const hs = leerColumna("h"); let H = 0;
+    const cotas = hs.map(x => (H += (x > 0 ? x : NaN)));
+    filasTabla().reverse().forEach((tr, i) => {
+      tr.querySelector(".cota").textContent = Number.isNaN(cotas[i]) ? "–" : f(cotas[i], 2);
+      tr.querySelectorAll("input").forEach(inp => {
+        const v = leerNumero(inp.value);
+        inp.classList.toggle("invalido", !(v > 0) || (inp.dataset.k === "n" && !Number.isInteger(v)));
+      });
+    });
+  }
+  function redimensionar() { // al cambiar N, conserva valores y repite el último
+    const N = Number($("#N").value);
+    const actual = { h: leerColumna("h"), n: leerColumna("n"), m: leerColumna("m") };
+    const ext = v => Array.from({ length: N }, (_, i) => i < v.length ? v[i] : v[v.length - 1]);
+    escribirTabla(N, { h: ext(actual.h), n: ext(actual.n), m: ext(actual.m) });
+  }
+  $("#N").addEventListener("input", redimensionar);
+  $("#tablaPisos").addEventListener("input", actualizarCotas);
+  $("#tablaPisos").addEventListener("keydown", e => { // Enter -> celda de abajo
+    if (e.key !== "Enter" || e.target.tagName !== "INPUT") return;
+    e.preventDefault();
+    const td = e.target.closest("td"), tr = td.parentElement, col = [...tr.children].indexOf(td);
+    const sig = tr.nextElementSibling;
+    if (sig) sig.children[col].querySelector("input").focus();
+  });
+  $("#aplicarTodos").addEventListener("click", () => {
+    [["todoH", "h"], ["todoN", "n"], ["todoM", "m"]].forEach(([id, k]) => {
+      const v = $("#" + id).value.trim();
+      if (v !== "") document.querySelectorAll(`#tablaPisos input[data-k="${k}"]`).forEach(inp => inp.value = v);
+    });
+    actualizarCotas();
+  });
+  $("#cargarVectores").addEventListener("click", () => {
+    const N = Number($("#N").value), msg = $("#msgPegar");
+    const v = { h: leerVector($("#h").value), n: leerVector($("#n").value), m: leerVector($("#m").value) };
+    const errores = [];
+    for (const k of ["h", "n", "m"]) {
+      if ($("#" + k).value.trim() === "") { v[k] = leerColumna(k); continue; }
+      if (v[k].length !== N) errores.push(`el vector ${k} tiene ${v[k].length} valores pero N = ${N}`);
+      if (v[k].some(x => Number.isNaN(x))) errores.push(`el vector ${k} tiene valores que no son números`);
+      if (v[k].some(x => x <= 0)) errores.push(`el vector ${k} tiene valores negativos o cero`);
+    }
+    if (errores.length) { msg.className = "msg-pegar mal"; msg.textContent = "✘ No se cargó: " + errores.join("; ") + "."; return; }
+    escribirTabla(N, v);
+    msg.className = "msg-pegar bien"; msg.textContent = "✔ Cargado en la tabla.";
+  });
+
   /* ---------------- ejemplos ---------------- */
   const EJEMPLOS = {
     dos: { N: 2, grado: "G25", a: "50", beta: "1", h: "3 3", n: "4 4", m: "50 50" },
@@ -364,9 +526,10 @@
   };
   document.querySelectorAll("[data-ej]").forEach(b => b.addEventListener("click", () => {
     const e = EJEMPLOS[b.dataset.ej];
-    for (const k in e) $("#" + k).value = e[k];
+    ["N", "grado", "a", "beta"].forEach(k => $("#" + k).value = e[k]);
+    escribirTabla(e.N, { h: leerVector(e.h), n: leerVector(e.n), m: leerVector(e.m) });
     $("#nModos").value = "";
-    calcular();
+    if (calcular()) mostrarPanel("resumen");
   }));
 
   /* ---------------- ciclo principal ---------------- */
@@ -377,16 +540,21 @@
     if (r.errores.length) {
       box.hidden = false;
       box.innerHTML = "<b>Revise los datos:</b><ul>" + r.errores.map(e => `<li>${e}</li>`).join("") + "</ul>";
-      $("#resultados").innerHTML = ""; $("#indice").hidden = true; $("#exportarTodo").disabled = true;
-      return;
+      $("#resultados").innerHTML = ""; $("#exportarTodo").disabled = true;
+      document.querySelectorAll("#menu a.req").forEach(a => a.classList.remove("listo"));
+      $("#badgeVerif").textContent = ""; mostrarPanel("entrada");
+      return false;
     }
     box.hidden = true;
     ULTIMO = r;
     render(r);
+    return true;
   }
-  $("#form").addEventListener("submit", e => { e.preventDefault(); calcular(); });
+  $("#form").addEventListener("submit", e => { e.preventDefault(); if (calcular()) mostrarPanel("resumen"); });
   $("#exportarTodo").addEventListener("click", () => descargarCSV(TABLAS, "tarea3_resultados.csv"));
   // lista de grados
   $("#grados").append(...Object.keys(HORMIGON.grados).map(g => h("option", { value: g })));
+  escribirTabla(5, { h: [3.5, 3, 3, 3, 3], n: [4, 4, 4, 4, 4], m: [60, 60, 60, 60, 45] });
   calcular();
+  mostrarPanel((location.hash || "#entrada").slice(1));
 })();

@@ -16,15 +16,15 @@ Programa web (HTML + JavaScript, sin instalación) que hace el análisis modal e
    | Grado G del hormigón | – | G17, G20, G25, … G50 (NCh170:2016) |
    | Lado de columna a | cm | ej. `50` |
    | β (inercia efectiva) | – | 1 por defecto (sección bruta) |
-   | Alturas h<sub>i</sub> | m | N valores, piso 1 = inferior: `3,5 3 3 3` |
-   | Columnas n<sub>i</sub> | – | N enteros: `4 4 4 4` |
-   | Masas m<sub>i</sub> | t | N valores: `60 60 60 45` |
+   | Alturas h<sub>i</sub> | m | tabla por piso (o pegar vector `3,5 3 3 3`) |
+   | Columnas n<sub>i</sub> | – | tabla por piso (enteros) |
+   | Masas m<sub>i</sub> | t | tabla por piso |
    | Suelo (caso a–d), zona (1–3), categoría (I–IV), normas | – | listas desplegables |
-   - Separe los valores con **espacios** o **;**. La **coma es decimal** (`3,5`).
-   - Para repetir: `3*10` = diez veces 3. Ej.: `4 3*9` = 4 m el piso 1 y 3 m los otros nueve.
+   - Los datos por piso se escriben en la **tabla editable** (piso superior arriba). Al cambiar N la tabla se ajusta sola. *Rellenar todos los pisos* copia un valor a todas las filas.
+   - *Pegar vectores*: permite pegar h, n y m desde Excel o texto (separados por espacios, tabulaciones o `;`, coma decimal; `3*10` = diez veces 3). Si el largo no coincide con N, avisa y no carga.
    - *Modos a considerar*: vacío = todos (N). *Factor T<sub>ag</sub>/T\**: 1,5 por defecto (período agrietado ≈ 1,5 × período con sección bruta, D.S. 117 art. 9).
 2. Presione **Calcular**. Si hay errores (vector de largo distinto a N, valores negativos, grado inexistente, …) aparece un mensaje rojo explicando qué corregir.
-3. **Resultados** (use el índice superior para navegar):
+3. **Resultados**: se navega con la **barra lateral** (una sección a la vez). *Resumen* muestra los valores clave y si cumple cada norma; en c), d) y e) hay pestañas por norma.
    - **a) Modelo:** f'c, Ec, I, k<sub>i</sub>, matrices M y K, masa total y P.
    - **b) Modal:** ω, f, T, Φ normalizada, Γ, M\* y % acumulado, T\*; aviso si no se llega al 90 % de masa; comprobaciones internas ΦᵀMΦ = I, ΦᵀKΦ = Ω², ΣM\* = Σm (y comparación con 0,618/1,618 en el caso de 2 pisos iguales).
    - **c) Espectral:** A0, suelo, I, R, R0, T\*, R\* y por modo α, Sa, Sde, Sd.

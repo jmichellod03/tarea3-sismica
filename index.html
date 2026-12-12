@@ -7,85 +7,135 @@
   <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
+<div class="app">
+<aside id="lateral">
+  <div class="marca">
+    <div class="logo">Δ</div>
+    <div><b>Modal espectral</b><br><span>Tarea 3 · Ing. Sísmica</span></div>
+  </div>
+  <nav id="menu">
+    <p class="grupo">Entrada</p>
+    <a href="#entrada" data-panel="entrada" class="activo"><span class="num">1</span> Datos del edificio</a>
+    <p class="grupo">Resultados</p>
+    <a href="#resumen" data-panel="resumen" class="req"><span class="num">★</span> Resumen</a>
+    <a href="#sec-prop" data-panel="sec-prop" class="req"><span class="num">a</span> Modelo estructural</a>
+    <a href="#sec-modal" data-panel="sec-modal" class="req"><span class="num">b</span> Análisis modal</a>
+    <a href="#sec-esp" data-panel="sec-esp" class="req"><span class="num">c</span> Parámetros espectrales</a>
+    <a href="#sec-resp" data-panel="sec-resp" class="req"><span class="num">d</span> Respuesta SRSS</a>
+    <a href="#sec-verif" data-panel="sec-verif" class="req"><span class="num">e</span> Verificaciones <span id="badgeVerif" class="badge"></span></a>
+    <a href="#sec-graf" data-panel="sec-graf" class="req"><span class="num">f</span> Gráficos</a>
+    <p class="grupo">Respaldo</p>
+    <a href="#sec-traz" data-panel="sec-traz" class="req"><span class="num">§</span> Trazabilidad normativa</a>
+    <a href="#sec-mem" data-panel="sec-mem" class="req"><span class="num">✎</span> Memoria de cálculo</a>
+  </nav>
+  <div class="lateral-acciones">
+    <button type="button" id="exportarTodo" disabled>⬇ Exportar todo (CSV)</button>
+    <button type="button" onclick="window.print()">🖨 Imprimir / PDF</button>
+  </div>
+</aside>
+
+<div class="contenido">
 <header>
   <h1>Análisis modal espectral de edificios de marcos de H.A. (2D)</h1>
-  <p class="sub">Tarea 3 · Ingeniería Sísmica · NCh433 Of.96 Mod.2009 · D.S. N°117 · NCh433:2026</p>
+  <p class="sub">NCh433 Of.96 Mod.2009 · D.S. N°117 · NCh433:2026</p>
 </header>
 
 <main>
-<section id="entrada" class="card">
-  <h2>1. Datos de entrada</h2>
-  <p class="ayuda">Los vectores se escriben separados por <b>espacios</b> o <b>punto y coma</b>. La coma se usa como decimal (3,5 = 3.5).
-    Para repetir un valor use <code>valor*veces</code>: <code>3*10</code> = diez pisos de 3 m. El piso 1 es el inferior.</p>
-  <div class="ejemplos">Cargar ejemplo:
+<section id="entrada" class="card panel activo">
+  <h2>Datos del edificio</h2>
+  <div class="ejemplos">Cargar un ejemplo:
     <button type="button" data-ej="dos">2 pisos (caso analítico)</button>
     <button type="button" data-ej="uno">1 piso</button>
     <button type="button" data-ej="diez">10 pisos</button>
     <button type="button" data-ej="irregular">Pisos y columnas distintos</button>
   </div>
   <form id="form" novalidate>
-    <div class="grid">
-      <label>Número de pisos N <input id="N" type="number" min="1" max="50" step="1" value="5"></label>
-      <label>Grado del hormigón G (NCh170)
-        <input id="grado" list="grados" value="G25" placeholder="G25">
-        <datalist id="grados"></datalist>
-      </label>
-      <label>Lado de columna a [cm] <input id="a" type="text" inputmode="decimal" value="50"></label>
-      <label>Inercia efectiva β [–] <input id="beta" type="text" inputmode="decimal" value="1"></label>
-      <label class="ancho">Alturas de entrepiso h<sub>i</sub> [m] <input id="h" type="text" value="3,5 3*4"></label>
-      <label class="ancho">Columnas por piso n<sub>i</sub> [–] <input id="n" type="text" value="4*5"></label>
-      <label class="ancho">Masas de piso m<sub>i</sub> [t] <input id="m" type="text" value="60*4 45"></label>
-      <label>Tipo de suelo (caso)
-        <select id="suelo">
-          <option value="a">a — Of.96: I · DS117: I · 2026: A</option>
-          <option value="b" selected>b — Of.96: II · DS117: II · 2026: B</option>
-          <option value="c">c — Of.96: III · DS117: III · 2026: C</option>
-          <option value="d">d — Of.96: III · DS117: III · 2026: D</option>
-        </select>
-      </label>
-      <label>Zona sísmica
-        <select id="zona">
-          <option value="1">Zona 1 (A0 = 0,20 g)</option>
-          <option value="2">Zona 2 (A0 = 0,30 g)</option>
-          <option value="3" selected>Zona 3 (A0 = 0,40 g)</option>
-        </select>
-      </label>
-      <label>Categoría de ocupación
-        <select id="categoria">
-          <option>I</option><option selected>II</option><option>III</option><option>IV</option>
-        </select>
-      </label>
-      <label>Sistema estructural
-        <select id="sistema" disabled><option>Marcos de hormigón armado (R = 7, R0 = 11)</option></select>
-      </label>
-      <label>Modos a considerar <input id="nModos" type="number" min="1" step="1" placeholder="todos"></label>
-      <label>Factor T<sub>ag</sub>/T* (para δu) <input id="factorTag" type="text" inputmode="decimal" value="1,5"></label>
-      <fieldset class="ancho">
-        <legend>Normativas</legend>
+    <fieldset class="grupo-form">
+      <legend><span class="paso">1</span> Geometría y material</legend>
+      <div class="grid">
+        <label>Número de pisos N <input id="N" type="number" min="1" max="50" step="1" value="5"></label>
+        <label>Grado del hormigón (NCh170)
+          <input id="grado" list="grados" value="G25" placeholder="G25">
+          <datalist id="grados"></datalist>
+        </label>
+        <label>Lado de columna a [cm] <input id="a" type="text" inputmode="decimal" value="50"></label>
+        <label>Inercia efectiva β [–] <input id="beta" type="text" inputmode="decimal" value="1"></label>
+      </div>
+    </fieldset>
+    <fieldset class="grupo-form">
+      <legend><span class="paso">2</span> Datos por piso (piso 1 = inferior)</legend>
+      <div class="rellenar">
+        <span>Rellenar todos los pisos con:</span>
+        <label>h [m] <input id="todoH" type="text" inputmode="decimal" placeholder="3"></label>
+        <label>n <input id="todoN" type="text" inputmode="numeric" placeholder="4"></label>
+        <label>m [t] <input id="todoM" type="text" inputmode="decimal" placeholder="50"></label>
+        <button type="button" id="aplicarTodos">Aplicar</button>
+      </div>
+      <div class="scroll"><table class="tabla editable" id="tablaPisos">
+        <thead><tr><th>Piso</th><th>Altura h<sub>i</sub> [m]</th><th>Columnas n<sub>i</sub> [–]</th><th>Masa m<sub>i</sub> [t]</th><th>Cota H<sub>i</sub> [m]</th></tr></thead>
+        <tbody></tbody>
+      </table></div>
+      <p class="ayuda">El piso superior está arriba. Puede usar coma o punto decimal. Tab / Enter avanzan a la siguiente celda.</p>
+      <details class="pegar">
+        <summary>Pegar vectores (desde Excel o texto)</summary>
+        <p class="ayuda">Valores separados por espacios, tabulaciones o <b>;</b> (piso 1 primero). <code>3*10</code> repite 3 diez veces. Debe haber exactamente N valores.</p>
+        <div class="grid">
+          <label class="ancho">Vector h [m] <input id="h" type="text" placeholder="3,5 3 3 3 3"></label>
+          <label class="ancho">Vector n [–] <input id="n" type="text" placeholder="4 4 4 4 4"></label>
+          <label class="ancho">Vector m [t] <input id="m" type="text" placeholder="60 60 60 60 45"></label>
+        </div>
+        <button type="button" id="cargarVectores">Cargar en la tabla</button>
+        <span id="msgPegar" class="msg-pegar"></span>
+      </details>
+    </fieldset>
+    <fieldset class="grupo-form">
+      <legend><span class="paso">3</span> Sismicidad, suelo y uso</legend>
+      <div class="grid">
+        <label><span>Tipo de suelo <small class="ayuda">(Of.96 / DS117 / 2026)</small></span>
+          <select id="suelo">
+            <option value="a">Caso a: I / I / A</option>
+            <option value="b" selected>Caso b: II / II / B</option>
+            <option value="c">Caso c: III / III / C</option>
+            <option value="d">Caso d: III / III / D</option>
+          </select>
+        </label>
+        <label>Zona sísmica
+          <select id="zona">
+            <option value="1">Zona 1 (A0 = 0,20 g)</option>
+            <option value="2">Zona 2 (A0 = 0,30 g)</option>
+            <option value="3" selected>Zona 3 (A0 = 0,40 g)</option>
+          </select>
+        </label>
+        <label>Categoría de ocupación
+          <select id="categoria">
+            <option>I</option><option selected>II</option><option>III</option><option>IV</option>
+          </select>
+        </label>
+        <label>Sistema estructural
+          <select id="sistema" disabled><option>Marcos de H.A.</option></select>
+        </label>
+      </div>
+    </fieldset>
+    <fieldset class="grupo-form">
+      <legend><span class="paso">4</span> Normativas y opciones</legend>
+      <div class="chips">
         <label class="chk"><input type="checkbox" name="norma" value="of96" checked> NCh433 Of.96 Mod.2009</label>
         <label class="chk"><input type="checkbox" name="norma" value="ds117" checked> D.S. N°117</label>
         <label class="chk"><input type="checkbox" name="norma" value="n2026" checked> NCh433:2026</label>
-      </fieldset>
-    </div>
+      </div>
+      <div class="grid">
+        <label>Modos a considerar <input id="nModos" type="number" min="1" step="1" placeholder="todos"></label>
+        <label><span>Factor T<sub>ag</sub>/T* (para δu)</span> <input id="factorTag" type="text" inputmode="decimal" value="1,5"></label>
+      </div>
+    </fieldset>
     <div class="acciones">
-      <button type="submit" class="primario">Calcular</button>
-      <button type="button" id="exportarTodo" disabled>Exportar todas las tablas (CSV)</button>
-      <button type="button" onclick="window.print()">Imprimir / PDF</button>
+      <button type="submit" class="primario">Calcular →</button>
     </div>
   </form>
   <div id="errores" class="errores" hidden></div>
 </section>
 
-<nav id="indice" hidden>
-  <a href="#sec-prop">a) Modelo</a>
-  <a href="#sec-modal">b) Modal</a>
-  <a href="#sec-esp">c) Espectral</a>
-  <a href="#sec-resp">d) Respuesta</a>
-  <a href="#sec-verif">e) Verificaciones</a>
-  <a href="#sec-graf">f) Gráficos</a>
-  <a href="#sec-traz">Trazabilidad</a>
-  <a href="#sec-mem">Memoria de cálculo</a>
-</nav>
+
 
 <div id="resultados"></div>
 </main>
@@ -94,6 +144,8 @@
   <p>Programa desarrollado con ayuda de IA para la Tarea 3. Verifique siempre los parámetros normativos en la tabla de trazabilidad.
      Código fuente: <a href="https://github.com/jmichellod03/tarea3-sismica">github.com/jmichellod03/tarea3-sismica</a></p>
 </footer>
+</div>
+</div>
 
 <script src="js/normas.js"></script>
 <script src="js/calculo.js"></script>

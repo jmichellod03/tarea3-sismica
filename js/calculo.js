@@ -25,7 +25,9 @@
     else if (d.a < 15 || d.a > 300) e.push(`El lado a = ${d.a} cm parece fuera de rango (15–300 cm). Revise las unidades: a va en cm.`);
     if (!(d.beta > 0) || d.beta > 1.5) e.push("El factor de inercia efectiva β debe estar entre 0 y 1,5 (por defecto 1,0).");
     const vec = (v, nombre, unidad, entero) => {
-      if (!Array.isArray(v) || v.some(x => Number.isNaN(x))) { e.push(`${nombre}: hay valores que no son números.`); return; }
+      if (!Array.isArray(v)) { e.push(`${nombre}: faltan datos.`); return; }
+      const malos = v.map((x, i) => Number.isNaN(x) ? i + 1 : 0).filter(Boolean);
+      if (malos.length) { e.push(`${nombre}: falta el valor o no es un número en el/los piso(s) ${malos.join(", ")}.`); return; }
       if (Number.isInteger(N) && v.length !== N) e.push(`${nombre}: tiene ${v.length} valor(es) pero N = ${N}. Debe ingresar exactamente ${N} valores, separados por espacios o punto y coma.`);
       v.forEach((x, i) => {
         if (!(x > 0)) e.push(`${nombre}: el valor del piso ${i + 1} (${x}) debe ser positivo${unidad ? " [" + unidad + "]" : ""}.`);
