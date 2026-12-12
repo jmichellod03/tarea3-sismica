@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Análisis modal espectral — Tarea 3 Ingeniería Sísmica</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<header>
+  <h1>Análisis modal espectral de edificios de marcos de H.A. (2D)</h1>
+  <p class="sub">Tarea 3 · Ingeniería Sísmica · NCh433 Of.96 Mod.2009 · D.S. N°117 · NCh433:2026</p>
+</header>
+
+<main>
+<section id="entrada" class="card">
+  <h2>1. Datos de entrada</h2>
+  <p class="ayuda">Los vectores se escriben separados por <b>espacios</b> o <b>punto y coma</b>. La coma se usa como decimal (3,5 = 3.5).
+    Para repetir un valor use <code>valor*veces</code>: <code>3*10</code> = diez pisos de 3 m. El piso 1 es el inferior.</p>
+  <div class="ejemplos">Cargar ejemplo:
+    <button type="button" data-ej="dos">2 pisos (caso analítico)</button>
+    <button type="button" data-ej="uno">1 piso</button>
+    <button type="button" data-ej="diez">10 pisos</button>
+    <button type="button" data-ej="irregular">Pisos y columnas distintos</button>
+  </div>
+  <form id="form" novalidate>
+    <div class="grid">
+      <label>Número de pisos N <input id="N" type="number" min="1" max="50" step="1" value="5"></label>
+      <label>Grado del hormigón G (NCh170)
+        <input id="grado" list="grados" value="G25" placeholder="G25">
+        <datalist id="grados"></datalist>
+      </label>
+      <label>Lado de columna a [cm] <input id="a" type="text" inputmode="decimal" value="50"></label>
+      <label>Inercia efectiva β [–] <input id="beta" type="text" inputmode="decimal" value="1"></label>
+      <label class="ancho">Alturas de entrepiso h<sub>i</sub> [m] <input id="h" type="text" value="3,5 3*4"></label>
+      <label class="ancho">Columnas por piso n<sub>i</sub> [–] <input id="n" type="text" value="4*5"></label>
+      <label class="ancho">Masas de piso m<sub>i</sub> [t] <input id="m" type="text" value="60*4 45"></label>
+      <label>Tipo de suelo (caso)
+        <select id="suelo">
+          <option value="a">a — Of.96: I · DS117: I · 2026: A</option>
+          <option value="b" selected>b — Of.96: II · DS117: II · 2026: B</option>
+          <option value="c">c — Of.96: III · DS117: III · 2026: C</option>
+          <option value="d">d — Of.96: III · DS117: III · 2026: D</option>
+        </select>
+      </label>
+      <label>Zona sísmica
+        <select id="zona">
+          <option value="1">Zona 1 (A0 = 0,20 g)</option>
+          <option value="2">Zona 2 (A0 = 0,30 g)</option>
+          <option value="3" selected>Zona 3 (A0 = 0,40 g)</option>
+        </select>
+      </label>
+      <label>Categoría de ocupación
+        <select id="categoria">
+          <option>I</option><option selected>II</option><option>III</option><option>IV</option>
+        </select>
+      </label>
+      <label>Sistema estructural
+        <select id="sistema" disabled><option>Marcos de hormigón armado (R = 7, R0 = 11)</option></select>
+      </label>
+      <label>Modos a considerar <input id="nModos" type="number" min="1" step="1" placeholder="todos"></label>
+      <label>Factor T<sub>ag</sub>/T* (para δu) <input id="factorTag" type="text" inputmode="decimal" value="1,5"></label>
+      <fieldset class="ancho">
+        <legend>Normativas</legend>
+        <label class="chk"><input type="checkbox" name="norma" value="of96" checked> NCh433 Of.96 Mod.2009</label>
+        <label class="chk"><input type="checkbox" name="norma" value="ds117" checked> D.S. N°117</label>
+        <label class="chk"><input type="checkbox" name="norma" value="n2026" checked> NCh433:2026</label>
+      </fieldset>
+    </div>
+    <div class="acciones">
+      <button type="submit" class="primario">Calcular</button>
+      <button type="button" id="exportarTodo" disabled>Exportar todas las tablas (CSV)</button>
+      <button type="button" onclick="window.print()">Imprimir / PDF</button>
+    </div>
+  </form>
+  <div id="errores" class="errores" hidden></div>
+</section>
+
+<nav id="indice" hidden>
+  <a href="#sec-prop">a) Modelo</a>
+  <a href="#sec-modal">b) Modal</a>
+  <a href="#sec-esp">c) Espectral</a>
+  <a href="#sec-resp">d) Respuesta</a>
+  <a href="#sec-verif">e) Verificaciones</a>
+  <a href="#sec-graf">f) Gráficos</a>
+  <a href="#sec-traz">Trazabilidad</a>
+  <a href="#sec-mem">Memoria de cálculo</a>
+</nav>
+
+<div id="resultados"></div>
+</main>
+
+<footer>
+  <p>Programa desarrollado con ayuda de IA para la Tarea 3. Verifique siempre los parámetros normativos en la tabla de trazabilidad.
+     Código fuente: <a href="https://github.com/jmichellod03/tarea3-sismica">github.com/jmichellod03/tarea3-sismica</a></p>
+</footer>
+
+<script src="js/normas.js"></script>
+<script src="js/calculo.js"></script>
+<script src="js/graficos.js"></script>
+<script src="js/ui.js"></script>
+</body>
+</html>
