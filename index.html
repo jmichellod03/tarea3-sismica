@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Análisis modal espectral — Tarea 3 Ingeniería Sísmica</title>
-  <link rel="stylesheet" href="css/style.css?v=3">
+  <link rel="stylesheet" href="css/style.css?v=4">
 </head>
 <body>
 <div class="app">
@@ -55,10 +55,18 @@
       <div class="grid">
         <label>Número de pisos N <input id="N" type="number" min="1" max="50" step="1" value="5"></label>
         <label>Grado del hormigón (NCh170)
-          <input id="grado" list="grados" value="G25" placeholder="G25">
-          <datalist id="grados"></datalist>
+          <select id="grado"></select>
         </label>
-        <label>Lado de columna a [cm] <input id="a" type="text" inputmode="decimal" value="50"></label>
+        <label id="lblFc" hidden><span>f'c personalizado [MPa]</span> <input id="fc" type="text" inputmode="decimal" placeholder="ej. 28"></label>
+        <label>Sección de columna
+          <select id="seccion">
+            <option value="cuadrada" selected>Cuadrada (a × a)</option>
+            <option value="rectangular">Rectangular (b × d)</option>
+          </select>
+        </label>
+        <label id="lblA">Lado de columna a [cm] <input id="a" type="text" inputmode="decimal" value="50"></label>
+        <label id="lblB" hidden><span>Ancho b [cm] <small class="ayuda">⟂ sismo</small></span> <input id="b" type="text" inputmode="decimal" value="40"></label>
+        <label id="lblD" hidden><span>Alto d [cm] <small class="ayuda">∥ sismo</small></span> <input id="dp" type="text" inputmode="decimal" value="60"></label>
         <label>Inercia efectiva β [–] <input id="beta" type="text" inputmode="decimal" value="1"></label>
       </div>
     </fieldset>
@@ -147,9 +155,9 @@
 </div>
 </div>
 
-<script src="js/normas.js?v=3"></script>
-<script src="js/calculo.js?v=3"></script>
-<script src="js/graficos.js?v=3"></script>
-<script src="js/ui.js?v=3"></script>
+<script src="js/normas.js?v=4"></script>
+<script src="js/calculo.js?v=4"></script>
+<script src="js/graficos.js?v=4"></script>
+<script src="js/ui.js?v=4"></script>
 </body>
 </html>

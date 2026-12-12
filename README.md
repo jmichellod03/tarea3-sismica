@@ -13,8 +13,8 @@ Programa web (HTML + JavaScript, sin instalación) que hace el análisis modal e
    | Dato | Unidad | Cómo escribirlo |
    |---|---|---|
    | N (número de pisos) | – | entero ≥ 1 |
-   | Grado G del hormigón | – | G17, G20, G25, … G50 (NCh170:2016) |
-   | Lado de columna a | cm | ej. `50` |
+   | Grado G del hormigón | – | G17, G20, G25, … G50 (NCh170:2016), u **Otro** para ingresar f'c [MPa] |
+   | Sección de columna | cm | **Cuadrada** (lado a) o **Rectangular** b × d, con d en la dirección del sismo: I = β·b·d³/12 |
    | β (inercia efectiva) | – | 1 por defecto (sección bruta) |
    | Alturas h<sub>i</sub> | m | tabla por piso (o pegar vector `3,5 3 3 3`) |
    | Columnas n<sub>i</sub> | – | tabla por piso (enteros) |
