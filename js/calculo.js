@@ -14,15 +14,27 @@
   const NR = (typeof module !== "undefined") ? require("./normas.js") : null;
   const G_ = NR ? NR.G : G, HORMIGON_ = NR ? NR.HORMIGON : HORMIGON, NORMAS_ = NR ? NR.NORMAS : NORMAS;
 
+  /* Sección de columna: cuadrada (lado a) o rectangular (b × d) [cm] */
+  function seccion(d) {
+    if (d.seccion === "rectangular") return { b: d.b, d: d.dp, rect: true };
+    return { b: d.a, d: d.a, rect: false };
+  }
+
   /* ------------------------- Validación de datos ------------------------- */
   function validar(d) {
     const e = [];
     const N = d.N;
     if (!Number.isInteger(N) || N < 1) e.push("El número de pisos N debe ser un entero mayor o igual a 1.");
     if (N > 50) e.push("N máximo permitido: 50 pisos.");
-    if (!(d.grado in HORMIGON_.grados)) e.push(`El grado de hormigón "${d.grado}" no existe en NCh170:2016. Use uno de: ${Object.keys(HORMIGON_.grados).join(", ")}.`);
-    if (!(d.a > 0)) e.push("El lado a de las columnas debe ser un número positivo (en cm).");
-    else if (d.a < 15 || d.a > 300) e.push(`El lado a = ${d.a} cm parece fuera de rango (15–300 cm). Revise las unidades: a va en cm.`);
+    if (d.grado === "OTRO") {
+      if (!(d.fc > 0)) e.push("Ingrese la resistencia f'c del hormigón personalizado (en MPa, número positivo).");
+      else if (d.fc < 5 || d.fc > 120) e.push(`f'c = ${d.fc} MPa está fuera del rango razonable (5–120 MPa). Revise las unidades: f'c va en MPa.`);
+    } else if (!(d.grado in HORMIGON_.grados)) e.push(`El grado de hormigón "${d.grado}" no existe en NCh170:2016. Use uno de: ${Object.keys(HORMIGON_.grados).join(", ")}, o elija "Otro" e ingrese f'c.`);
+    const dims = seccion(d);
+    [["b (ancho, perpendicular al sismo)", dims.b], ["d (alto de sección, en la dirección del sismo)", dims.d]].forEach(([nom, v]) => {
+      if (!(v > 0)) e.push(`La dimensión ${nom} de las columnas debe ser un número positivo (en cm).`);
+      else if (v < 15 || v > 300) e.push(`La dimensión ${nom} = ${v} cm parece fuera de rango (15–300 cm). Revise las unidades: va en cm.`);
+    });
     if (!(d.beta > 0) || d.beta > 1.5) e.push("El factor de inercia efectiva β debe estar entre 0 y 1,5 (por defecto 1,0).");
     const vec = (v, nombre, unidad, entero) => {
       if (!Array.isArray(v)) { e.push(`${nombre}: faltan datos.`); return; }
@@ -84,11 +96,13 @@
   /* ------------------------- Propiedades del modelo ------------------------- */
   function propiedades(d) {
     const N = d.N;
-    const fc = HORMIGON_.grados[d.grado];             // MPa
+    const fc = d.grado === "OTRO" ? d.fc : HORMIGON_.grados[d.grado]; // MPa
     const EcMPa = HORMIGON_.Ec(fc);                   // MPa
     const Ec = EcMPa * 1000;                         // kN/m²
-    const a = d.a / 100;                             // m
-    const I = d.beta * Math.pow(a, 4) / 12;          // m⁴
+    const dims = seccion(d);
+    const b = dims.b / 100, dd = dims.d / 100;       // m
+    const a = dd;
+    const I = d.beta * b * Math.pow(dd, 3) / 12;     // m⁴  (I = β·b·d³/12, flexión en la dirección del sismo)
     const k = d.h.map((h, i) => d.n[i] * 12 * Ec * I / Math.pow(h, 3)); // kN/m
     const M = zeros(N, N), K = zeros(N, N);
     for (let i = 0; i < N; i++) {
@@ -99,7 +113,7 @@
     const masaTotal = d.m.reduce((s, x) => s + x, 0);   // t
     const P = masaTotal * G_;                             // kN (peso sísmico)
     const H = []; d.h.reduce((s, h, i) => (H[i] = s + h), 0); // cota de cada piso [m]
-    return { fc, EcMPa, Ec, a, I, k, M, K, masaTotal, P, H };
+    return { fc, EcMPa, Ec, a, b, dd, rect: dims.rect, I, k, M, K, masaTotal, P, H };
   }
 
   /* ------------------------- Análisis modal ------------------------- */

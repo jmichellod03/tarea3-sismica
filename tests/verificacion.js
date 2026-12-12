@@ -52,6 +52,18 @@ console.log("\n(b) Límites del programa");
   ok(r.mod.checks.errMPhi < 1e-10, "Columnas y alturas distintas: ΦᵀMΦ = I");
 }
 
+console.log("\n(b2) Columnas rectangulares y f'c personalizado");
+{
+  const d = { ...base, N: 2, h: [3, 3], n: [4, 4], m: [50, 50], seccion: "rectangular", b: 40, dp: 60 };
+  const r = C.analizar(d);
+  ok(Math.abs(r.prop.I - 0.4 * Math.pow(0.6, 3) / 12) < 1e-12, "I = b·d³/12 con d en la dirección del sismo");
+  const r2 = C.analizar({ ...d, b: 60, dp: 40 });
+  ok(r2.prop.k[0] < r.prop.k[0], "Girar la columna (d menor) reduce la rigidez");
+  const r3 = C.analizar({ ...base, N: 1, h: [3], n: [4], m: [80], grado: "OTRO", fc: 28 });
+  ok(Math.abs(r3.prop.EcMPa - 4700 * Math.sqrt(28)) < 1e-9, "f'c personalizado = 28 MPa -> Ec = 4700√28");
+  ok(C.validar({ ...base, N: 1, h: [3], n: [4], m: [80], grado: "OTRO", fc: NaN }).some(x => x.includes("f'c")), "Pide f'c si se elige 'Otro'");
+}
+
 console.log("\n(c) Validación de datos");
 {
   const e = C.validar({ ...base, N: 3, grado: "G27", h: [3, 3], n: [4, -1, 4], m: [50, 50, 50] });

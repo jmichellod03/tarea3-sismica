@@ -36,8 +36,9 @@
     const N = Number($("#N").value);
     const nm = $("#nModos").value.trim();
     return {
-      N, grado: $("#grado").value.trim().toUpperCase(),
-      a: leerNumero($("#a").value), beta: leerNumero($("#beta").value || "1"),
+      N, grado: $("#grado").value, fc: leerNumero($("#fc").value),
+      seccion: $("#seccion").value, a: leerNumero($("#a").value), b: leerNumero($("#b").value), dp: leerNumero($("#dp").value),
+      beta: leerNumero($("#beta").value || "1"),
       h: leerColumna("h"), n: leerColumna("n"), m: leerColumna("m"),
       suelo: $("#suelo").value, zona: Number($("#zona").value), categoria: $("#categoria").value,
       normas: [...document.querySelectorAll("input[name=norma]:checked")].map(x => x.value),
@@ -126,12 +127,12 @@
     /* a) Propiedades */
     const sa = h("section", { id: "sec-prop", class: "card panel" }, h("h2", {}, "a) Propiedades del modelo"));
     sa.append(tabla("Propiedades generales", ["Propiedad", "Valor", "Unidad"], [
-      ["Grado del hormigón (NCh170)", d.grado, "–"],
-      ["f'c", { v: p.fc, d: 0 }, "MPa"],
+      ["Hormigón", d.grado === "OTRO" ? "f'c personalizado (no es grado NCh170)" : d.grado + " (NCh170:2016)", "–"],
+      ["f'c", { v: p.fc, d: 1 }, "MPa"],
       ["E<sub>c</sub> = 4700·√f'c", { v: p.EcMPa, d: 1 }, "MPa"],
-      ["Lado de columna a", { v: d.a, d: 1 }, "cm"],
+      ...(p.rect ? [["Sección de columna b × d", `${f(p.b * 100, 1)} × ${f(p.dd * 100, 1)}`, "cm"]] : [["Lado de columna a", { v: p.dd * 100, d: 1 }, "cm"]]),
       ["β (inercia efectiva)", { v: d.beta, d: 2 }, "–"],
-      ["I = β·a⁴/12", { v: p.I, d: 6 }, "m⁴"],
+      [p.rect ? "I = β·b·d³/12" : "I = β·a⁴/12", { v: p.I, d: 6 }, "m⁴"],
       ["Masa total Σm<sub>i</sub>", { v: p.masaTotal, d: 2 }, "t"],
       ["Peso sísmico P = Σm<sub>i</sub>·g", { v: p.P, d: 1 }, "kN"],
       ["Altura total H", { v: p.H[N - 1], d: 2 }, "m"]
@@ -343,8 +344,9 @@
     const li = [];
     const L = (t) => li.push(`<p>${t}</p>`);
     li.push(`<h4>1. Propiedades del piso ${i}</h4>`);
-    L(`f'c (${d.grado}) = ${f(p.fc, 0)} MPa → E<sub>c</sub> = 4700·√${f(p.fc, 0)} = ${f(p.EcMPa, 1)} MPa = ${f(p.Ec, 0)} kN/m²`);
-    L(`I = β·a⁴/12 = ${f(d.beta, 2)}·(${f(d.a / 100, 3)} m)⁴/12 = ${fe(p.I, 5)} m⁴`);
+    L(`f'c (${d.grado === "OTRO" ? "personalizado" : d.grado}) = ${f(p.fc, 1)} MPa → E<sub>c</sub> = 4700·√${f(p.fc, 1)} = ${f(p.EcMPa, 1)} MPa = ${f(p.Ec, 0)} kN/m²`);
+    if (p.rect) L(`I = β·b·d³/12 = ${f(d.beta, 2)}·${f(p.b, 3)} m·(${f(p.dd, 3)} m)³/12 = ${fe(p.I, 5)} m⁴  (d en la dirección del sismo)`);
+    else L(`I = β·a⁴/12 = ${f(d.beta, 2)}·(${f(p.dd, 3)} m)⁴/12 = ${fe(p.I, 5)} m⁴`);
     L(`k<sub>${i}</sub> = n<sub>${i}</sub>·12·E<sub>c</sub>·I/h<sub>${i}</sub>³ = ${d.n[ii]}·12·${f(p.Ec, 0)}·${fe(p.I, 5)}/${f(d.h[ii], 2)}³ = <b>${f(p.k[ii], 1)} kN/m</b>`);
     li.push(`<h4>2. Modo ${n}</h4>`);
     L(`Del problema de valores propios (K − ω²M)φ = 0: ω<sub>${n}</sub>² = ${f(mo.w2[j], 3)} rad²/s² → ω<sub>${n}</sub> = <b>${f(mo.w[j], 4)} rad/s</b>`);
@@ -527,6 +529,7 @@
   document.querySelectorAll("[data-ej]").forEach(b => b.addEventListener("click", () => {
     const e = EJEMPLOS[b.dataset.ej];
     ["N", "grado", "a", "beta"].forEach(k => $("#" + k).value = e[k]);
+    $("#seccion").value = "cuadrada"; actualizarSeccion();
     escribirTabla(e.N, { h: leerVector(e.h), n: leerVector(e.n), m: leerVector(e.m) });
     $("#nModos").value = "";
     if (calcular()) mostrarPanel("resumen");
@@ -553,7 +556,17 @@
   $("#form").addEventListener("submit", e => { e.preventDefault(); if (calcular()) mostrarPanel("resumen"); });
   $("#exportarTodo").addEventListener("click", () => descargarCSV(TABLAS, "tarea3_resultados.csv"));
   // lista de grados
-  $("#grados").append(...Object.keys(HORMIGON.grados).map(g => h("option", { value: g })));
+  $("#grado").append(...Object.entries(HORMIGON.grados).map(([g, fc]) => h("option", { value: g }, `${g} (f'c = ${fc} MPa)`)),
+    h("option", { value: "OTRO" }, "Otro: ingresar f'c…"));
+  $("#grado").value = "G25";
+  function actualizarSeccion() {
+    const rect = $("#seccion").value === "rectangular";
+    $("#lblA").hidden = rect; $("#lblB").hidden = !rect; $("#lblD").hidden = !rect;
+    $("#lblFc").hidden = $("#grado").value !== "OTRO";
+  }
+  $("#seccion").addEventListener("change", actualizarSeccion);
+  $("#grado").addEventListener("change", () => { actualizarSeccion(); if ($("#grado").value === "OTRO") $("#fc").focus(); });
+  actualizarSeccion();
   escribirTabla(5, { h: [3.5, 3, 3, 3, 3], n: [4, 4, 4, 4, 4], m: [60, 60, 60, 60, 45] });
   calcular();
   mostrarPanel((location.hash || "#entrada").slice(1));
