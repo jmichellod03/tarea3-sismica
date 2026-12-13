@@ -52,6 +52,14 @@ console.log("\n(b) Límites del programa");
   ok(r.mod.checks.errMPhi < 1e-10, "Columnas y alturas distintas: ΦᵀMΦ = I");
 }
 
+console.log("\n(b1) Estructura escalonada (4-3-2-2 columnas)");
+{
+  const d = { ...base, N: 4, h: [3, 3, 3, 3], n: [4, 3, 2, 2], m: [60, 45, 30, 25] };
+  const r = C.analizar(d);
+  ok(Math.abs(r.prop.k[1] / r.prop.k[0] - 3 / 4) < 1e-12 && Math.abs(r.prop.k[2] / r.prop.k[0] - 2 / 4) < 1e-12, "k_i proporcional a n_i (k2/k1 = 3/4, k3/k1 = 2/4)");
+  ok(r.mod.checks.errMPhi < 1e-10 && r.mod.checks.errMasa < 1e-10, "Escalonado: ortogonalidad y Σ M* = Σ m");
+}
+
 console.log("\n(b2) Columnas rectangulares y f'c personalizado");
 {
   const d = { ...base, N: 2, h: [3, 3], n: [4, 4], m: [50, 50], seccion: "rectangular", b: 40, dp: 60 };

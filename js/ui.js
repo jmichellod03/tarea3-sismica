@@ -668,7 +668,8 @@
     dos: { N: 2, grado: "G25", a: "50", beta: "1", h: "3 3", n: "4 4", m: "50 50" },
     uno: { N: 1, grado: "G25", a: "50", beta: "1", h: "3", n: "4", m: "80" },
     diez: { N: 10, grado: "G30", a: "60", beta: "1", h: "4 3*9", n: "6*10", m: "70*9 55" },
-    irregular: { N: 4, grado: "G25", a: "45", beta: "1", h: "4,5 3 3 2,8", n: "6 5 4 3", m: "65 55 50 40" }
+    irregular: { N: 4, grado: "G25", a: "45", beta: "1", h: "4,5 3 3 2,8", n: "6 5 4 3", m: "65 55 50 40" },
+    escalonado: { N: 4, grado: "G25", a: "50", beta: "1", h: "3,5 3 3 3", n: "4 3 2 2", m: "60 45 30 25" }
   };
   document.querySelectorAll("[data-ej]").forEach(b => b.addEventListener("click", () => {
     const e = EJEMPLOS[b.dataset.ej];

@@ -49,32 +49,41 @@ const Estructura = (function () {
     // Grosor de columna según la dimensión d (en la dirección del sismo)
     const gc = Math.max(2.5, Math.min(7, (datos.d || 50) / 12));
 
+    // Vano constante: el piso con más columnas ocupa todo el ancho; los pisos con menos
+    // columnas se dibujan más angostos (escalonamiento), alineados a la izquierda para que
+    // cada columna superior quede sobre una columna inferior.
+    const nInt = datos.n.map(x => Math.max(1, Math.round(x)));
+    const nMax = Math.max(...nInt);
+    const vano = nMax > 1 ? anchoMarco / (nMax - 1) : 0;
+    const x0 = nMax > 1 ? mIzq : mIzq + anchoMarco / 2;
+    const ancho = n => (n - 1) * vano;
+
     for (let i = 1; i <= N; i++) {
-      const n = Math.round(datos.n[i - 1]), y0 = y(cotas[i - 1]), y1 = y(cotas[i]);
-      const xs = n === 1 ? [mIzq + anchoMarco / 2] : Array.from({ length: n }, (_, k) => mIzq + k * anchoMarco / (n - 1));
-      // columnas sin deformar
+      const n = nInt[i - 1], y0 = y(cotas[i - 1]), y1 = y(cotas[i]);
+      const xs = Array.from({ length: n }, (_, k) => x0 + k * vano);
+      const xDer = x0 + ancho(n);
       xs.forEach(x => el("line", { x1: x, x2: x, y1: y0, y2: y1, class: "est-col", "stroke-width": gc }));
-      // columnas deformadas (doble curvatura: tangentes verticales en ambos extremos)
       if (du) xs.forEach(x => {
         const a = x + du[i - 1], b = x + du[i], ym = (y0 + y1) / 2;
         el("path", { d: `M ${a} ${y0} C ${a} ${ym}, ${b} ${ym}, ${b} ${y1}`, class: "est-def" });
       });
-      // losa / viga rígida
-      el("line", { x1: mIzq - 6, x2: mIzq + anchoMarco + 6, y1: y1, y2: y1, class: "est-losa" });
-      if (du) el("line", { x1: mIzq - 6 + du[i], x2: mIzq + anchoMarco + 6 + du[i], y1: y1, y2: y1, class: "est-losa-def" });
-      // masa concentrada
-      const xm = mIzq + anchoMarco + 6 + (du ? du[i] : 0);
-      el("circle", { cx: mIzq + anchoMarco + 18, cy: y1, r: 5, class: "est-masa" });
-      if (datos.m && datos.m[i - 1] > 0) el("text", { x: mIzq + anchoMarco + 27, y: y1 + 4, class: "est-txt" }, `m${sub(i)}=${fmt(datos.m[i - 1], 1)} t`);
+      // losa / viga rígida del nivel i (sobre las columnas del piso i)
+      el("line", { x1: x0 - 6, x2: xDer + 6, y1: y1, y2: y1, class: "est-losa" });
+      if (du) el("line", { x1: x0 - 6 + du[i], x2: xDer + 6 + du[i], y1: y1, y2: y1, class: "est-losa-def" });
+      // masa concentrada (al extremo derecho de la losa)
+      const xMasa = xDer + 16;
+      el("line", { x1: xDer + 6, x2: xMasa - 5, y1: y1, y2: y1, class: "est-cota" });
+      el("circle", { cx: xMasa, cy: y1, r: 5, class: "est-masa" });
+      if (datos.m && datos.m[i - 1] > 0) el("text", { x: xMasa + 8, y: y1 + 4, class: "est-txt" }, `m${sub(i)}=${fmt(datos.m[i - 1], 1)} t`);
       // número de piso y n
-      el("text", { x: mIzq + 4, y: (y0 + y1) / 2 + 4, class: "est-piso" }, `P${i}`);
-      el("text", { x: mIzq + anchoMarco - 4, y: (y0 + y1) / 2 + 4, "text-anchor": "end", class: "est-n" }, `n=${n}`);
+      el("text", { x: x0 + 4, y: (y0 + y1) / 2 + 4, class: "est-piso" }, `P${i}`);
+      el("text", { x: n > 1 ? xDer - 4 : x0 + 4, y: (y0 + y1) / 2 + (n > 1 ? 4 : 16), "text-anchor": n > 1 ? "end" : "start", class: "est-n" }, `n=${n}`);
       // cota de altura (izquierda)
       const xc = mIzq - 26;
       el("line", { x1: xc, x2: xc, y1: y0 - 2, y2: y1 + 2, class: "est-cota" });
       el("line", { x1: xc - 4, x2: xc + 4, y1: y1, y2: y1, class: "est-cota" });
       el("text", { x: xc - 4, y: (y0 + y1) / 2 + 3, "text-anchor": "end", class: "est-txt" }, `${fmt(datos.h[i - 1], 2)}`);
-      if (du && deformada.etiquetas) el("text", { x: mIzq + 14 + Math.max(0, du[i]), y: y1 - 6, class: "est-def-txt" }, deformada.etiquetas[i - 1]);
+      if (du && deformada.etiquetas) el("text", { x: x0 + 14 + Math.max(0, du[i]), y: y1 - 6, class: "est-def-txt" }, deformada.etiquetas[i - 1]);
     }
     el("line", { x1: mIzq - 30, x2: mIzq - 22, y1: yb, y2: yb, class: "est-cota" });
     el("text", { x: mIzq - 26, y: mSup - 10, "text-anchor": "middle", class: "est-txt" }, "h [m]");
