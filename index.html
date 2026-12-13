@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Análisis modal espectral — Tarea 3 Ingeniería Sísmica</title>
-  <link rel="stylesheet" href="css/style.css?v=5">
+  <link rel="stylesheet" href="css/style.css?v=6">
 </head>
 <body>
 <div class="app">
@@ -40,6 +40,7 @@
   <p class="sub">NCh433 Of.96 Mod.2009 · D.S. N°117 · NCh433:2026</p>
 </header>
 
+<div class="cuerpo">
 <main>
 <section id="entrada" class="card panel activo">
   <h2>Datos del edificio</h2>
@@ -147,6 +148,17 @@
 
 <div id="resultados"></div>
 </main>
+<aside id="estructura">
+  <div class="est-cab">
+    <h3>Estructura analizada</h3>
+    <select id="estVista" title="Qué dibujar sobre el marco">
+      <option value="nada">Sin deformar</option>
+    </select>
+  </div>
+  <div id="estDibujo"></div>
+  <div id="estInfo" class="est-info"></div>
+</aside>
+</div>
 
 <footer>
   <p>Programa desarrollado con ayuda de IA para la Tarea 3. Verifique siempre los parámetros normativos en la tabla de trazabilidad.
@@ -155,9 +167,10 @@
 </div>
 </div>
 
-<script src="js/normas.js?v=5"></script>
-<script src="js/calculo.js?v=5"></script>
-<script src="js/graficos.js?v=5"></script>
-<script src="js/ui.js?v=5"></script>
+<script src="js/normas.js?v=6"></script>
+<script src="js/calculo.js?v=6"></script>
+<script src="js/graficos.js?v=6"></script>
+<script src="js/estructura.js?v=6"></script>
+<script src="js/ui.js?v=6"></script>
 </body>
 </html>

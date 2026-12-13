@@ -491,7 +491,7 @@
     const ext = v => Array.from({ length: N }, (_, i) => i < v.length ? v[i] : v[v.length - 1]);
     escribirTabla(N, { h: ext(actual.h), n: ext(actual.n), m: ext(actual.m) });
   }
-  $("#N").addEventListener("input", redimensionar);
+  $("#N").addEventListener("input", () => { redimensionar(); });
   $("#tablaPisos").addEventListener("input", actualizarCotas);
   $("#tablaPisos").addEventListener("keydown", e => { // Enter -> celda de abajo
     if (e.key !== "Enter" || e.target.tagName !== "INPUT") return;
@@ -505,7 +505,7 @@
       const v = $("#" + id).value.trim();
       if (v !== "") document.querySelectorAll(`#tablaPisos input[data-k="${k}"]`).forEach(inp => inp.value = v);
     });
-    actualizarCotas();
+    actualizarCotas(); actualizarEstructura();
   });
   $("#cargarVectores").addEventListener("click", () => {
     const N = Number($("#N").value), msg = $("#msgPegar");
@@ -518,9 +518,52 @@
       if (v[k].some(x => x <= 0)) errores.push(`el vector ${k} tiene valores negativos o cero`);
     }
     if (errores.length) { msg.className = "msg-pegar mal"; msg.textContent = "✘ No se cargó: " + errores.join("; ") + "."; return; }
-    escribirTabla(N, v);
+    escribirTabla(N, v); actualizarEstructura();
     msg.className = "msg-pegar bien"; msg.textContent = "✔ Cargado en la tabla.";
   });
+
+  /* ---------------- dibujo de la estructura (panel derecho) ---------------- */
+  function opcionesVista(r) {
+    const sel = $("#estVista"), previo = sel.value;
+    sel.innerHTML = "";
+    sel.append(h("option", { value: "nada" }, "Sin deformar"));
+    if (r) {
+      r.mod.T.forEach((T, n) => sel.append(h("option", { value: "modo:" + n }, `Modo ${n + 1} (T = ${f(T, 3)} s)`)));
+      r.normas.forEach((nr, k) => sel.append(h("option", { value: "srss:" + k }, `Desplazamiento SRSS · ${nr.nombre}`)));
+    }
+    sel.value = [...sel.options].some(o => o.value === previo) ? previo : "nada";
+  }
+  function actualizarEstructura() {
+    const d = leerFormulario();
+    const dims = d.seccion === "rectangular" ? { b: d.b, d: d.dp } : { b: d.a, d: d.a };
+    let def = null;
+    const v = $("#estVista").value, r = ULTIMO;
+    const mismaGeom = r && r.datos.N === d.N && r.datos.h.every((x, i) => x === d.h[i]);
+    if (r && mismaGeom && v.startsWith("modo:")) {
+      const n = +v.split(":")[1];
+      const u = r.mod.Phi.map(row => row[n]);
+      def = { u, texto: `Modo ${n + 1}: T = ${f(r.mod.T[n], 3)} s · φ normalizado`, etiquetas: u.map(x => f(x, 3)) };
+    } else if (r && mismaGeom && v.startsWith("srss:")) {
+      const nr = r.normas[+v.split(":")[1]];
+      const u = nr.res.u.map(x => x * 100 * nr.verif.fMin);
+      def = { u, texto: `u SRSS ${nr.nombre} [cm] · escala exagerada`, etiquetas: u.map(x => f(x, 2)) };
+    }
+    const cont = $("#estDibujo"); cont.innerHTML = "";
+    cont.append(Estructura.dibujar({ N: d.N, h: d.h, n: d.n, m: d.m, b: dims.b, d: dims.d }, def));
+    const fc = d.grado === "OTRO" ? d.fc : HORMIGON.grados[d.grado];
+    const Hm = d.h.every(x => x > 0) ? d.h.reduce((a, b) => a + b, 0) : NaN;
+    const masa = d.m.every(x => x > 0) ? d.m.reduce((a, b) => a + b, 0) : NaN;
+    $("#estInfo").innerHTML = `
+      <div><span>Pisos</span><b>${d.N || "–"}</b></div>
+      <div><span>Altura total</span><b>${Number.isNaN(Hm) ? "–" : f(Hm, 2) + " m"}</b></div>
+      <div><span>Masa total</span><b>${Number.isNaN(masa) ? "–" : f(masa, 1) + " t"}</b></div>
+      <div><span>Columnas</span><b>${dims.b > 0 && dims.d > 0 ? (d.seccion === "rectangular" ? `${f(dims.b, 0)}×${f(dims.d, 0)} cm` : `${f(dims.d, 0)}×${f(dims.d, 0)} cm`) : "–"}</b></div>
+      <div><span>Hormigón</span><b>${fc > 0 ? (d.grado === "OTRO" ? "" : d.grado + " · ") + "f'c " + f(fc, 0) + " MPa" : "–"}</b></div>
+      ${r && mismaGeom ? `<div><span>T₁ / T*</span><b>${f(r.mod.T[0], 3)} / ${f(r.mod.Tast, 3)} s</b></div>` : ""}`;
+  }
+  $("#estVista").addEventListener("change", actualizarEstructura);
+  $("#form").addEventListener("input", actualizarEstructura);
+  $("#form").addEventListener("change", actualizarEstructura);
 
   /* ---------------- ejemplos ---------------- */
   const EJEMPLOS = {
@@ -549,11 +592,14 @@
       $("#resultados").innerHTML = ""; $("#exportarTodo").disabled = true;
       document.querySelectorAll("#menu a.req").forEach(a => a.classList.remove("listo"));
       $("#badgeVerif").textContent = ""; mostrarPanel("entrada");
+      ULTIMO = null; opcionesVista(null); actualizarEstructura();
       return false;
     }
     box.hidden = true;
     ULTIMO = r;
     render(r);
+    opcionesVista(r);
+    actualizarEstructura();
     return true;
   }
   $("#form").addEventListener("submit", e => { e.preventDefault(); if (calcular()) mostrarPanel("resumen"); });

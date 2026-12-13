@@ -33,8 +33,9 @@ Programa web (HTML + JavaScript, sin instalación) que hace el análisis modal e
    - **f) Gráficos:** espectros con T<sub>n</sub>, formas modales, perfiles de u, Δ/h y V.
    - **Trazabilidad normativa:** cada parámetro con su norma, tabla o cláusula.
    - **Memoria de cálculo:** elija modo, piso y norma para ver el cálculo con los valores reemplazados.
-4. **Exportar:** cada tabla tiene un botón **CSV**; *Exportar todas las tablas* genera un único archivo. Los CSV usan `;` y coma decimal, y abren directo en Excel (configuración Chile). *Imprimir / PDF* genera un PDF de la página.
-5. Botones **Cargar ejemplo**: 2 pisos (caso analítico), 1 piso, 10 pisos y pisos irregulares.
+4. **Estructura analizada** (panel derecho): dibujo del marco que se actualiza al escribir los datos (pisos, alturas, columnas por piso, masas). Después de calcular, el selector superpone la forma de cada modo o el desplazamiento SRSS de cada norma (escala exagerada).
+5. **Exportar:** cada tabla tiene un botón **CSV**; *Exportar todas las tablas* genera un único archivo. Los CSV usan `;` y coma decimal, y abren directo en Excel (configuración Chile). *Imprimir / PDF* genera un PDF de la página.
+6. Botones **Cargar ejemplo**: 2 pisos (caso analítico), 1 piso, 10 pisos y pisos irregulares.
 
 ---
 
