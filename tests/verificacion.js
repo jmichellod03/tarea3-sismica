@@ -82,5 +82,21 @@ console.log("\n(d) Espectros: continuidad D.S. 117 y valores puntuales");
   ok(Math.abs(n6.forma(0.30, c6) - 2.75) < 1e-12, "NCh433: α(T0) = 5,5/2 = 2,75");
 }
 
+console.log("\n(e) Casos borde detectados en la revisión");
+{
+  const e = C.validar({ ...base, N: 2, h: [Infinity, 3], n: [4, 4], m: [50, 50] });
+  ok(e.some(x => x.includes("finito")), "Rechaza alturas infinitas (antes daba NaN en todos los resultados)");
+  ok(C.validar({ ...base, N: 2, h: [3, 3], n: [4, 4], m: [50, 50], factorTag: NaN }).length > 0, "Rechaza Tag/T* no numérico");
+  const n26 = NORMAS.n2026;
+  ok(["A", "B", "C", "D"].every(s => n26.Cd(8, s) === n26.Cd(5, s)), "Cd*(Tn > 5 s) = Cd*(5 s): no se extrapolan las parábolas de la Tabla 10");
+  const N = 10, flex = C.analizar({ ...base, N, a: 30, h: Array(N).fill(3.5), n: Array(N).fill(1), m: Array(N).fill(100) });
+  const nr = flex.normas.find(x => x.id === "n2026");
+  ok(flex.mod.T[0] > 5 && nr.verif.avisos.some(x => x.includes("Tabla 10")), "Edificio con T1 > 5 s: aviso de Cd* fuera de rango");
+  const r = C.analizar({ ...base, N: 2, beta: 0.5, h: [3, 3], n: [4, 4], m: [50, 50] });
+  ok(r.normas.find(x => x.id === "ds117").verif.avisos.some(x => x.includes("β")), "Aviso si β < 1 y Tag = 1,5·T* (doble agrietamiento)");
+  ok(C.analizar({ ...base, grado: "G17", N: 1, h: [3], n: [4], m: [50] }).avisos.length === 1, "Aviso si f'c < 21 MPa (ACI 318-08 §21.1.4.2)");
+  ok(C.analizar({ ...base, N: 5, nModos: 1, h: Array(5).fill(3), n: Array(5).fill(4), m: Array(5).fill(50) }).normas[0].verif.avisos.some(x => x.includes("90")), "Aviso si los modos considerados no llegan al 90 % de la masa");
+}
+
 console.log(fallas ? `\n${fallas} verificación(es) fallaron` : "\nTodas las verificaciones pasaron");
 process.exit(fallas ? 1 : 0);

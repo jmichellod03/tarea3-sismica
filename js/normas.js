@@ -188,8 +188,9 @@ NORMAS.n2026 = {
     const suelo = this.tipoSuelo(d.suelo);
     return { ...this.suelos[suelo], suelo, A0: ZONAS[d.zona].A0, I: this.importancia[d.categoria] };
   },
-  Cd(T, suelo) { // Tabla 10
-    const t = T;
+  TmaxCd: 5.0,                // Tabla 10 define Cd* solo hasta Tn = 5,00 s
+  Cd(T, suelo) { // Tabla 10 (para Tn > 5,00 s se mantiene Cd*(5,00 s): la tabla no lo define y las parábolas divergen)
+    const t = Math.min(T, this.TmaxCd);
     switch (suelo) {
       case "A": return t <= 0.23 ? 1.0 : t <= 2.52 ? -0.055 * t * t + 0.36 * t + 0.92 : 0.08 * t * t - 0.9 * t + 3.24;
       case "B": return t <= 0.47 ? 1.0 : t <= 2.02 ? 0.95 * t + 0.55 : 0.065 * t * t - 0.75 * t + 3.72;
@@ -220,7 +221,7 @@ NORMAS.n2026 = {
     ["R, R0", "Marcos especiales de H.A. vaciado en sitio: R = 7, R0 = 11", "NCh433:2026, 5.7 y Tabla 5", true],
     ["R*", "1 + T*/(0,10·T0 + T*/R0)", "NCh433:2026, 6.3.4.3, ec. (10)", true],
     ["Sde", "Tn²/(4π²)·α·A0·Cd* (A0 en cm/s², Sde en cm)", "NCh433:2026, 6.3.4.4, ec. (11)", true],
-    ["Cd*", "Funciones de Tn por suelo A–D", "NCh433:2026, Tabla 10", true],
+    ["Cd*", "Funciones de Tn por suelo A–D, definidas para Tn ≤ 5,00 s (sobre 5 s el programa usa Cd*(5 s) y avisa)", "NCh433:2026, Tabla 10", true],
     ["δu techo", "1,3·I·Sde(Tag)", "NCh433:2026, 5.9.5, ec. (2)", true],
     ["Qmin", "I·S·A0·P / (6g)", "NCh433:2026, 6.3.6.1", true],
     ["Qmax", "I·Cmax·P, Cmax = 0,35·S·A0/g (R ≥ 6)", "NCh433:2026, 6.3.6.2 y Tabla 9", true],

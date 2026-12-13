@@ -26,22 +26,24 @@
     const N = d.N;
     if (!Number.isInteger(N) || N < 1) e.push("El número de pisos N debe ser un entero mayor o igual a 1.");
     if (N > 50) e.push("N máximo permitido: 50 pisos.");
+    const finito = x => typeof x === "number" && Number.isFinite(x);
     if (d.grado === "OTRO") {
-      if (!(d.fc > 0)) e.push("Ingrese la resistencia f'c del hormigón personalizado (en MPa, número positivo).");
+      if (!finito(d.fc) || !(d.fc > 0)) e.push("Ingrese la resistencia f'c del hormigón personalizado (en MPa, número positivo).");
       else if (d.fc < 5 || d.fc > 120) e.push(`f'c = ${d.fc} MPa está fuera del rango razonable (5–120 MPa). Revise las unidades: f'c va en MPa.`);
     } else if (!(d.grado in HORMIGON_.grados)) e.push(`El grado de hormigón "${d.grado}" no existe en NCh170:2016. Use uno de: ${Object.keys(HORMIGON_.grados).join(", ")}, o elija "Otro" e ingrese f'c.`);
     const dims = seccion(d);
     [["b (ancho, perpendicular al sismo)", dims.b], ["d (alto de sección, en la dirección del sismo)", dims.d]].forEach(([nom, v]) => {
-      if (!(v > 0)) e.push(`La dimensión ${nom} de las columnas debe ser un número positivo (en cm).`);
+      if (!finito(v) || !(v > 0)) e.push(`La dimensión ${nom} de las columnas debe ser un número positivo (en cm).`);
       else if (v < 15 || v > 300) e.push(`La dimensión ${nom} = ${v} cm parece fuera de rango (15–300 cm). Revise las unidades: va en cm.`);
     });
-    if (!(d.beta > 0) || d.beta > 1.5) e.push("El factor de inercia efectiva β debe estar entre 0 y 1,5 (por defecto 1,0).");
+    if (!finito(d.beta) || !(d.beta > 0) || d.beta > 1.5) e.push("El factor de inercia efectiva β debe estar entre 0 y 1,5 (por defecto 1,0).");
     const vec = (v, nombre, unidad, entero) => {
       if (!Array.isArray(v)) { e.push(`${nombre}: faltan datos.`); return; }
       const malos = v.map((x, i) => Number.isNaN(x) ? i + 1 : 0).filter(Boolean);
       if (malos.length) { e.push(`${nombre}: falta el valor o no es un número en el/los piso(s) ${malos.join(", ")}.`); return; }
       if (Number.isInteger(N) && v.length !== N) e.push(`${nombre}: tiene ${v.length} valor(es) pero N = ${N}. Debe ingresar exactamente ${N} valores, separados por espacios o punto y coma.`);
       v.forEach((x, i) => {
+        if (!Number.isFinite(x)) { e.push(`${nombre}: el valor del piso ${i + 1} (${x}) no es un número finito.`); return; }
         if (!(x > 0)) e.push(`${nombre}: el valor del piso ${i + 1} (${x}) debe ser positivo${unidad ? " [" + unidad + "]" : ""}.`);
         if (entero && !Number.isInteger(x)) e.push(`${nombre}: el valor del piso ${i + 1} (${x}) debe ser un número entero.`);
       });
@@ -54,7 +56,7 @@
     if (!["I", "II", "III", "IV"].includes(d.categoria)) e.push("Categoría de ocupación inválida (I a IV).");
     if (!d.normas || d.normas.length === 0) e.push("Seleccione al menos una normativa.");
     if (d.nModos !== undefined && (!Number.isInteger(d.nModos) || d.nModos < 1 || d.nModos > N)) e.push(`El número de modos a considerar debe estar entre 1 y N = ${N}.`);
-    if (!(d.factorTag >= 1)) e.push("El factor Tag/T* debe ser ≥ 1.");
+    if (!finito(d.factorTag) || !(d.factorTag >= 1) || d.factorTag > 3) e.push("El factor Tag/T* debe estar entre 1 y 3 (1,5 por defecto).");
     return e;
   }
 
@@ -224,6 +226,14 @@
       textoDeriva: nor.textoDeriva,
       masa90: mod.pctAcum[nM - 1] >= 90
     };
+    // Avisos (no impiden el cálculo, pero el usuario debe revisarlos)
+    const avisos = [];
+    if (!verif.masa90) avisos.push(`Los ${nM} modos considerados suman ${mod.pctAcum[nM - 1].toFixed(1)} % de la masa (< 90 %): Q0 y los desplazamientos quedan subestimados.`);
+    if (nor.TmaxCd && mod.T.slice(0, nM).concat([Tag]).some(t => t > nor.TmaxCd))
+      avisos.push(`Hay períodos (Tn o Tag) mayores que ${nor.TmaxCd.toFixed(2)} s, fuera del rango de la Tabla 10 (Cd*). Se usó Cd*(${nor.TmaxCd.toFixed(2)} s) para esos períodos; el edificio es muy flexible, revise los datos.`);
+    if (nor.deltaU && d.beta < 1 && d.factorTag > 1)
+      avisos.push(`β = ${d.beta} < 1 (inercia ya agrietada) y Tag = ${d.factorTag}·T*: el factor 1,5 es para períodos calculados con sección bruta; con β < 1 use Tag/T* = 1.`);
+    verif.avisos = avisos;
     return { id: normaId, nombre: nor.nombre, ctx: c, R: nor.R, R0: nor.R0, formaNombre: nor.formaNombre, modos, res, verif, nModos: nM };
   }
 
@@ -233,8 +243,10 @@
     if (errores.length) return { errores };
     const prop = propiedades(d);
     const mod = modal(d, prop);
+    const avisos = [];
+    if (prop.fc < 21) avisos.push(`f'c = ${prop.fc} MPa < 21 MPa: ACI 318-08 §21.1.4.2 exige f'c ≥ 21 MPa en marcos especiales sismorresistentes.`);
     const normas = d.normas.map(id => espectral(id, d, prop, mod));
-    return { errores: [], datos: d, prop, mod, normas };
+    return { errores: [], avisos, datos: d, prop, mod, normas };
   }
 
   const API = { validar, propiedades, modal, espectral, analizar, jacobi };
