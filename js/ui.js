@@ -348,123 +348,154 @@
   const fin = html => html.replace(/·/g, " · ");
   const sq = (x, d) => (x < 0 ? `(${f(x, d)})` : f(x, d)) + "²";
 
+  /* Constructor de pasos: cada fila = concepto · fórmula · reemplazo · resultado · referencia */
+  function Pasos() {
+    const out = []; let nPaso = 0;
+    return {
+      sec(t) { out.push(`<div class="paso-sec">${t}</div>`); },
+      p(concepto, formula, reemplazo, resultado, ref) {
+        nPaso++;
+        out.push(`<div class="pfila">
+          <div class="paso-n">${nPaso}</div>
+          <div class="paso-c"><span>${concepto}</span>${ref ? `<span class="ref" title="Fuente">📖 ${ref}</span>` : ""}</div>
+          <div class="paso-f">${formula ? `<div>${formula}</div>` : ""}${reemplazo ? `<div class="sust">= ${reemplazo}</div>` : ""}</div>
+          <div class="paso-r">${resultado}</div>
+        </div>`);
+      },
+      nota(t) { out.push(`<div class="paso-nota">${t}</div>`); },
+      html() { return fin(`<div class="pasos-lista">${out.join("")}</div>`); }
+    };
+  }
+  const R = (v, u) => `<b>${v}</b>${u ? " " + u : ""}`;
+
   // a) Propiedades del modelo, piso i
   function memA(r, i) {
-    const d = r.datos, p = r.prop, ii = i - 1, N = d.N, k = p.k;
-    const o = [];
-    o.push(`<h4>Material</h4>`);
-    o.push(P(`f'c (${d.grado === "OTRO" ? "personalizado" : d.grado}) = ${f(p.fc, 1)} MPa`));
-    o.push(P(`E<sub>c</sub> = 4700·√f'c = 4700·√${f(p.fc, 1)} = ${f(p.EcMPa, 1)} MPa = <b>${f(p.Ec, 0)} kN/m²</b>`));
-    o.push(`<h4>Sección de columna</h4>`);
-    if (p.rect) o.push(P(`I = β·b·d³/12 = ${f(d.beta, 2)}·${f(p.b, 3)}·${f(p.dd, 3)}³/12 = <b>${fe(p.I, 5)} m⁴</b> (d en la dirección del sismo)`));
-    else o.push(P(`I = β·a⁴/12 = ${f(d.beta, 2)}·${f(p.dd, 3)}⁴/12 = <b>${fe(p.I, 5)} m⁴</b>`));
-    o.push(`<h4>Rigidez del piso ${i}</h4>`);
-    o.push(P(`k<sub>${i}</sub> = n<sub>${i}</sub>·12·E<sub>c</sub>·I/h<sub>${i}</sub>³ = ${d.n[ii]}·12·${f(p.Ec, 0)}·${fe(p.I, 5)}/${f(d.h[ii], 2)}³ = <b>${f(k[ii], 1)} kN/m</b>`));
-    o.push(`<h4>Ensamble de K (fila ${i})</h4>`);
+    const d = r.datos, p = r.prop, ii = i - 1, N = d.N, k = p.k, X = Pasos();
+    X.sec("Material");
+    X.p("Resistencia f'c", d.grado === "OTRO" ? "f'c ingresado por el usuario" : `grado ${d.grado}`, "", R(f(p.fc, 1), "MPa"), d.grado === "OTRO" ? "Dato (no es grado NCh170)" : HORMIGON.ref.grado);
+    X.p("Módulo de elasticidad E<sub>c</sub>", "E<sub>c</sub> = 4700·√f'c", `4700·√${f(p.fc, 1)} = ${f(p.EcMPa, 1)} MPa`, R(f(p.Ec, 0), "kN/m²"), HORMIGON.ref.Ec);
+    X.sec("Sección de columna");
+    if (p.rect) X.p("Inercia I (d en la dirección del sismo)", "I = β·b·d³/12", `${f(d.beta, 2)}·${f(p.b, 3)}·${f(p.dd, 3)}³/12`, R(fe(p.I, 5), "m⁴"), "Enunciado 1.1 (β por defecto 1,0)");
+    else X.p("Inercia I", "I = β·a⁴/12", `${f(d.beta, 2)}·${f(p.dd, 3)}⁴/12`, R(fe(p.I, 5), "m⁴"), "Enunciado 1.1 (β por defecto 1,0)");
+    X.sec(`Rigidez del piso ${i}`);
+    X.p(`Rigidez lateral k<sub>${i}</sub>`, `k<sub>${i}</sub> = n<sub>${i}</sub>·12·E<sub>c</sub>·I/h<sub>${i}</sub>³`, `${d.n[ii]}·12·${f(p.Ec, 0)}·${fe(p.I, 5)}/${f(d.h[ii], 2)}³`, R(f(k[ii], 1), "kN/m"), "Enunciado 1.1 (columnas biempotradas)");
+    X.sec(`Matrices K y M — fila ${i}`);
     const sup = i < N;
-    o.push(P(`K<sub>${i},${i}</sub> = k<sub>${i}</sub>${sup ? ` + k<sub>${i + 1}</sub>` : ""} = ${f(k[ii], 1)}${sup ? ` + ${f(k[ii + 1], 1)}` : ""} = <b>${f(p.K[ii][ii], 1)} kN/m</b>`));
-    if (i > 1) o.push(P(`K<sub>${i},${i - 1}</sub> = −k<sub>${i}</sub> = ${f(p.K[ii][ii - 1], 1)} kN/m`));
-    if (sup) o.push(P(`K<sub>${i},${i + 1}</sub> = −k<sub>${i + 1}</sub> = ${f(p.K[ii][ii + 1], 1)} kN/m`));
-    o.push(P(`M<sub>${i},${i}</sub> = m<sub>${i}</sub> = <b>${f(d.m[ii], 2)} t</b> (diafragma rígido, masa concentrada)`));
-    o.push(`<h4>Peso sísmico</h4>`);
-    o.push(P(`P = Σm<sub>i</sub>·g = (${d.m.map(x => f(x, 1)).join(" + ")})·9,81 = ${f(p.masaTotal, 2)}·9,81 = <b>${f(p.P, 1)} kN</b>`));
-    return fin(o.join(""));
+    X.p(`K<sub>${i},${i}</sub>`, `k<sub>${i}</sub>${sup ? ` + k<sub>${i + 1}</sub>` : ""}`, `${f(k[ii], 1)}${sup ? ` + ${f(k[ii + 1], 1)}` : ""}`, R(f(p.K[ii][ii], 1), "kN/m"), "Modelo de corte");
+    if (i > 1) X.p(`K<sub>${i},${i - 1}</sub>`, `−k<sub>${i}</sub>`, "", R(f(p.K[ii][ii - 1], 1), "kN/m"), "Modelo de corte");
+    if (sup) X.p(`K<sub>${i},${i + 1}</sub>`, `−k<sub>${i + 1}</sub>`, "", R(f(p.K[ii][ii + 1], 1), "kN/m"), "Modelo de corte");
+    X.p(`M<sub>${i},${i}</sub>`, `m<sub>${i}</sub>`, "", R(f(d.m[ii], 2), "t"), "Enunciado 1.1 (diafragma rígido)");
+    X.sec("Peso sísmico");
+    X.p("Peso sísmico P", "P = Σm<sub>i</sub>·g", `(${d.m.map(x => f(x, 1)).join(" + ")})·9,81`, R(f(p.P, 1), "kN"), "Enunciado 1.1");
+    return X.html();
   }
 
   // b) Análisis modal, modo n
   function memB(r, n) {
-    const d = r.datos, p = r.prop, mo = r.mod, j = n - 1;
+    const d = r.datos, p = r.prop, mo = r.mod, j = n - 1, X = Pasos();
     const phi = mo.Phi.map(row => row[j]);
-    const o = [];
-    o.push(`<h4>Valores propios</h4>`);
-    o.push(P(`(K − ω²M)·φ = 0 → det(K − ω²M) = 0 → ω<sub>${n}</sub>² = <b>${f(mo.w2[j], 3)} rad²/s²</b>`));
-    o.push(P(`ω<sub>${n}</sub> = √${f(mo.w2[j], 3)} = <b>${f(mo.w[j], 4)} rad/s</b>`));
-    o.push(P(`f<sub>${n}</sub> = ω<sub>${n}</sub>/2π = ${f(mo.w[j], 4)}/2π = ${f(mo.f[j], 4)} Hz`));
-    o.push(P(`T<sub>${n}</sub> = 2π/ω<sub>${n}</sub> = 2π/${f(mo.w[j], 4)} = <b>${f(mo.T[j], 4)} s</b>`));
-    o.push(`<h4>Forma modal normalizada</h4>`);
-    const nrm = d.m.reduce((s2, mm, q) => s2 + mm * phi[q] * phi[q], 0);
-    o.push(P(`φ<sub>${n}</sub> = [${phi.map(x => f(x, 5)).join("; ")}]ᵀ`));
-    o.push(P(`φ<sub>${n}</sub>ᵀMφ<sub>${n}</sub> = Σm<sub>i</sub>φ<sub>i</sub>² = ${d.m.map((mm, q) => `${f(mm, 1)}·${sq(phi[q], 4)}`).join(" + ")} = <b>${f(nrm, 6)}</b> ✔`));
-    o.push(`<h4>Participación</h4>`);
-    o.push(P(`Γ<sub>${n}</sub> = φ<sub>${n}</sub>ᵀ·M·1 = ${d.m.map((mm, q) => `${f(mm, 2)}·${f(phi[q], 5)}`).join(" + ")} = <b>${f(mo.Gamma[j], 5)}</b>`));
-    o.push(P(`M*<sub>${n}</sub> = Γ<sub>${n}</sub>² = ${f(mo.Gamma[j], 5)}² = <b>${f(mo.Mstar[j], 4)} t</b> → ${f(mo.Mstar[j], 4)}/${f(p.masaTotal, 2)} = ${f(mo.pct[j], 2)} % (acumulado ${f(mo.pctAcum[j], 2)} %)`));
-    o.push(`<h4>Período T*</h4>`);
-    o.push(P(`El modo con mayor M* es el modo ${mo.nMax + 1} (M* = ${f(mo.Mstar[mo.nMax], 3)} t) → <b>T* = ${f(mo.Tast, 4)} s</b>`));
-    return fin(o.join(""));
+    X.sec(`Frecuencia y período del modo ${n}`);
+    X.p(`ω<sub>${n}</sub>²`, "det(K − ω²M) = 0", "valores propios de (K, M)", R(f(mo.w2[j], 3), "rad²/s²"), "Notación de clases");
+    X.p(`ω<sub>${n}</sub>`, `ω<sub>${n}</sub> = √ω<sub>${n}</sub>²`, `√${f(mo.w2[j], 3)}`, R(f(mo.w[j], 4), "rad/s"), "");
+    X.p(`f<sub>${n}</sub>`, `f = ω/2π`, `${f(mo.w[j], 4)}/2π`, R(f(mo.f[j], 4), "Hz"), "");
+    X.p(`T<sub>${n}</sub>`, `T = 2π/ω`, `2π/${f(mo.w[j], 4)}`, R(f(mo.T[j], 4), "s"), "");
+    X.sec("Forma modal normalizada");
+    const nrm = d.m.reduce((a, mm, q) => a + mm * phi[q] * phi[q], 0);
+    X.p(`φ<sub>${n}</sub>`, "(K − ω²M)·φ = 0", "", `[${phi.map(x => f(x, 5)).join("; ")}]ᵀ`, "Notación de clases");
+    X.p("Normalización", `φᵀMφ = Σm<sub>i</sub>φ<sub>i</sub>²`, d.m.map((mm, q) => `${f(mm, 1)}·${sq(phi[q], 4)}`).join(" + "), R(f(nrm, 6)) + " ✔", "ΦᵀMΦ = I");
+    X.sec("Participación modal");
+    X.p(`Γ<sub>${n}</sub>`, `Γ = φᵀ·M·1 = Σm<sub>i</sub>φ<sub>i</sub>`, d.m.map((mm, q) => `${f(mm, 2)}·${f(phi[q], 5)}`).join(" + "), R(f(mo.Gamma[j], 5)), "Notación de clases");
+    X.p(`M*<sub>${n}</sub>`, "M* = Γ²", sq(mo.Gamma[j], 5), R(f(mo.Mstar[j], 4), "t"), "Notación de clases");
+    X.p("Porcentaje de masa", "M*/Σm", `${f(mo.Mstar[j], 4)}/${f(p.masaTotal, 2)}`, R(f(mo.pct[j], 2), "%") + ` (acum. ${f(mo.pctAcum[j], 2)} %)`, "≥ 90 % acumulado");
+    X.sec("Período T*");
+    X.p("T*", "modo con mayor M*", `modo ${mo.nMax + 1}, M* = ${f(mo.Mstar[mo.nMax], 3)} t`, R(f(mo.Tast, 4), "s"), "Definición de T* (6.3.5.3 / 6.3.4.3)");
+    return X.html();
   }
 
   // c) Espectro, modo n, norma k
   function memC(r, n, k) {
-    const mo = r.mod, nr = r.normas[k], c = nr.ctx, nor = NORMAS[nr.id], j = n - 1, m = nr.modos[j];
-    const o = [];
-    o.push(`<h4>Parámetros (${nr.nombre})</h4>`);
-    o.push(P(`Zona ${r.datos.zona} → A0 = ${f(c.A0, 2)} g · Categoría ${r.datos.categoria} → I = ${f(c.I, 1)} · Suelo ${c.suelo} → S = ${f(c.S, 2)}, T0 = ${f(c.T0, 2)} s, p = ${c.p} · R0 = ${nr.R0}`));
-    o.push(P(`R* = 1 + T*/(0,10·T0 + T*/R0) = 1 + ${f(mo.Tast, 4)}/(0,10·${f(c.T0, 2)} + ${f(mo.Tast, 4)}/${nr.R0}) = <b>${f(c.Rast, 4)}</b>`));
-    o.push(`<h4>Modo ${n}: T<sub>${n}</sub> = ${f(m.T, 4)} s</h4>`);
+    const mo = r.mod, nr = r.normas[k], c = nr.ctx, nor = NORMAS[nr.id], RF = nor.ref, j = n - 1, m = nr.modos[j], d = r.datos, X = Pasos();
+    X.sec(`Parámetros normativos — ${nr.nombre}`);
+    X.p("Aceleración efectiva A0", `Zona ${d.zona}`, "", R(f(c.A0, 2), "g"), RF.A0);
+    if (nr.id === "ds117") X.p("Factor de zona Z", `Zona ${d.zona}`, "", R(f(c.Z, 2)), RF.A0);
+    X.p("Coeficiente de importancia I", `Categoría ${d.categoria}`, "", R(f(c.I, 1)), RF.I);
+    X.p(`Parámetros del suelo ${c.suelo}`, `Caso ${d.suelo}`, "", `S = ${f(c.S, 2)} · T0 = ${f(c.T0, 2)} s · T' = ${f(c.Tp, 2)} s · n = ${f(c.n, 2)} · p = ${c.p}`, RF.suelo);
+    if (nr.id === "ds117") X.p("Parámetros del espectro", "", "", `Tb = ${c.Tb} · Tc = ${c.Tc} · Td = ${c.Td} s · αAA = ${c.aAA}Z · αVV = ${c.aVV}Z · αDD = ${c.aDD}Z`, RF.suelo);
+    X.p("R y R0", "Marcos de hormigón armado", "", `R = ${nr.R} · <b>R0 = ${nr.R0}</b>`, RF.R0);
+    X.p("Factor de reducción R*", "R* = 1 + T*/(0,10·T0 + T*/R0)", `1 + ${f(mo.Tast, 4)}/(0,10·${f(c.T0, 2)} + ${f(mo.Tast, 4)}/${nr.R0})`, R(f(c.Rast, 4)), RF.Rast);
+    X.sec(`Modo ${n}: T<sub>${n}</sub> = ${f(m.T, 4)} s`);
     if (nr.id === "ds117") {
-      const Tn = m.T, tramo = Tn <= c.Tb ? `rama lineal (T ≤ Tb = ${c.Tb})` : Tn <= c.Tc ? `meseta (Tb < T ≤ Tc = ${c.Tc}): αAA = ${c.aAA}·${c.Z}` : Tn <= c.Td ? `rama de velocidad: 2π/T^p·αVV = 2π/${f(Tn, 4)}^${c.p}·${f(c.aVV * c.Z, 2)}` : `rama de desplazamiento: 4π²/T²·αDD = 4π²/${f(Tn, 4)}²·${f(c.aDD * c.Z, 2)}`;
-      o.push(P(`S<sub>ae</sub>: ${tramo} = ${f(nor.SaeCm(Tn, c), 2)} cm/s² = <b>${f(m.SaE, 4)} g</b>`));
-      o.push(P(`S<sub>a</sub> = S<sub>ae</sub>/(R*/I) = ${f(m.SaE, 4)}/(${f(c.Rast, 4)}/${f(c.I, 1)}) = <b>${f(m.Sa, 5)} g</b>`));
-      o.push(P(`S<sub>de</sub> = T²/(4π²)·S<sub>ae</sub> = ${f(Tn, 4)}²/(4π²)·${f(nor.SaeCm(Tn, c), 2)} = ${f(m.SdeE * 100, 4)} cm`));
-      o.push(P(`S<sub>d</sub> = S<sub>de</sub>·I/R* = ${f(m.SdeE * 100, 4)}·${f(c.I, 1)}/${f(c.Rast, 4)} = <b>${f(m.Sd * 100, 4)} cm</b>`));
+      const Tn = m.T;
+      const [tramo, form, sust] = Tn <= c.Tb ? ["rama lineal", "A0 + (αAA − A0)·T/Tb", `${f(c.A0 * 981, 1)} + (${f(c.aAA * c.Z, 1)} − ${f(c.A0 * 981, 1)})·${f(Tn, 4)}/${c.Tb}`]
+        : Tn <= c.Tc ? ["meseta", "αAA", `${c.aAA}·${f(c.Z, 2)}`]
+        : Tn <= c.Td ? ["rama de velocidad", "(2π/T<sup>p</sup>)·αVV", `(2π/${f(Tn, 4)}<sup>${c.p}</sup>)·${f(c.aVV * c.Z, 2)}`]
+        : ["rama de desplazamiento", "(4π²/T²)·αDD", `(4π²/${f(Tn, 4)}²)·${f(c.aDD * c.Z, 2)}`];
+      X.p(`Espectro elástico S<sub>ae</sub> (${tramo})`, `S<sub>ae</sub> = ${form}`, `${sust} = ${f(nor.SaeCm(Tn, c), 2)} cm/s²`, R(f(m.SaE, 4), "g"), RF.Sae);
+      X.p("Espectro de diseño S<sub>a</sub>", "S<sub>a</sub> = S<sub>ae</sub>/(R*/I)", `${f(m.SaE, 4)}/(${f(c.Rast, 4)}/${f(c.I, 1)})`, R(f(m.Sa, 5), "g"), RF.Sa);
+      X.p("Desplazamiento elástico S<sub>de</sub>", "S<sub>de</sub> = T²/(4π²)·S<sub>ae</sub>", `${f(Tn, 4)}²/(4π²)·${f(nor.SaeCm(Tn, c), 2)}`, R(f(m.SdeE * 100, 4), "cm"), RF.Sde);
+      X.p("Desplazamiento de diseño S<sub>d</sub>", "S<sub>d</sub> = S<sub>de</sub>·I/R*", `${f(m.SdeE * 100, 4)}·${f(c.I, 1)}/${f(c.Rast, 4)}`, R(f(m.Sd * 100, 4), "cm"), RF.Sd);
     } else {
-      o.push(P(`α = (1 + 4,5·(T<sub>n</sub>/T0)^p)/(1 + (T<sub>n</sub>/T0)³) = (1 + 4,5·(${f(m.T, 4)}/${f(c.T0, 2)})^${c.p})/(1 + (${f(m.T, 4)}/${f(c.T0, 2)})³) = <b>${f(m.forma, 5)}</b>`));
+      X.p("Factor de amplificación α", "α = [1 + 4,5·(T<sub>n</sub>/T0)<sup>p</sup>] / [1 + (T<sub>n</sub>/T0)³]", `[1 + 4,5·(${f(m.T, 4)}/${f(c.T0, 2)})<sup>${c.p}</sup>] / [1 + (${f(m.T, 4)}/${f(c.T0, 2)})³]`, R(f(m.forma, 5)), RF.alpha);
       if (nr.id === "of96") {
-        o.push(P(`S<sub>a</sub> = I·A0·α/R* = ${f(c.I, 1)}·${f(c.A0, 2)}·${f(m.forma, 5)}/${f(c.Rast, 4)} = <b>${f(m.Sa, 5)} g</b>`));
-        o.push(P(`S<sub>d</sub> = (T/2π)²·S<sub>a</sub>·g = (${f(m.T, 4)}/2π)²·${f(m.Sa, 5)}·9,81 = <b>${f(m.Sd * 100, 4)} cm</b>`));
+        X.p("Espectro de diseño S<sub>a</sub>", "S<sub>a</sub> = I·A0·α/R*", `${f(c.I, 1)}·${f(c.A0, 2)}·${f(m.forma, 5)}/${f(c.Rast, 4)}`, R(f(m.Sa, 5), "g"), RF.Sa);
+        X.p("Desplazamiento de diseño S<sub>d</sub>", "S<sub>d</sub> = (T/2π)²·S<sub>a</sub>·g", `(${f(m.T, 4)}/2π)²·${f(m.Sa, 5)}·981`, R(f(m.Sd * 100, 4), "cm"), RF.Sd);
       } else {
-        o.push(P(`S<sub>a</sub> = I·S·A0·α/R* = ${f(c.I, 1)}·${f(c.S, 2)}·${f(c.A0, 2)}·${f(m.forma, 5)}/${f(c.Rast, 4)} = <b>${f(m.Sa, 5)} g</b>`));
-        o.push(P(`C<sub>d</sub>*(T = ${f(m.T, 4)} s; suelo ${c.suelo}) = ${f(m.Cd, 4)} (Tabla 10)`));
-        o.push(P(`S<sub>de</sub> = T²/(4π²)·α·A0·C<sub>d</sub>* = ${f(m.T, 4)}²/(4π²)·${f(m.forma, 5)}·${f(c.A0 * 981, 1)}·${f(m.Cd, 4)} = ${f(m.SdeE * 100, 4)} cm`));
-        o.push(P(`S<sub>d</sub> = S<sub>de</sub>·I/R* = ${f(m.SdeE * 100, 4)}·${f(c.I, 1)}/${f(c.Rast, 4)} = <b>${f(m.Sd * 100, 4)} cm</b>`));
+        X.p("Espectro de diseño S<sub>a</sub>", "S<sub>a</sub> = I·S·A0·α/R*", `${f(c.I, 1)}·${f(c.S, 2)}·${f(c.A0, 2)}·${f(m.forma, 5)}/${f(c.Rast, 4)}`, R(f(m.Sa, 5), "g"), RF.Sa);
+        X.p("Factor C<sub>d</sub>*", `suelo ${c.suelo}, T<sub>n</sub> = ${f(m.T, 4)} s`, "", R(f(m.Cd, 4)), RF.Cd);
+        X.p("Desplazamiento elástico S<sub>de</sub>", "S<sub>de</sub> = T²/(4π²)·α·A0·C<sub>d</sub>*", `${f(m.T, 4)}²/(4π²)·${f(m.forma, 5)}·${f(c.A0 * 981, 1)}·${f(m.Cd, 4)}`, R(f(m.SdeE * 100, 4), "cm"), RF.Sde);
+        X.p("Desplazamiento de diseño S<sub>d</sub>", "S<sub>d</sub> = S<sub>de</sub>·I/R*", `${f(m.SdeE * 100, 4)}·${f(c.I, 1)}/${f(c.Rast, 4)}`, R(f(m.Sd * 100, 4), "cm"), RF.Sd);
       }
     }
-    return fin(o.join(""));
+    return X.html();
   }
 
   // d) Respuesta, piso i, modo n, norma k
   function memD(r, i, n, k) {
-    const d = r.datos, mo = r.mod, nr = r.normas[k], j = n - 1, ii = i - 1, m = nr.modos[j], N = d.N;
+    const d = r.datos, mo = r.mod, nr = r.normas[k], j = n - 1, ii = i - 1, m = nr.modos[j], N = d.N, X = Pasos();
     const phi = mo.Phi.map(row => row[j]), pm = nr.res.porModo;
-    const o = [];
     if (j >= nr.nModos) return P(`El modo ${n} no está entre los ${nr.nModos} modos considerados.`);
-    o.push(`<h4>Modo ${n}, piso ${i} (${nr.nombre})</h4>`);
     const z = mo.Gamma[j] * m.Sd * 100;
-    o.push(P(`z<sub>${n}</sub> = Γ<sub>${n}</sub>·S<sub>d,${n}</sub> = ${f(mo.Gamma[j], 5)}·${f(m.Sd * 100, 4)} cm = ${f(z, 4)} cm`));
-    o.push(P(`u<sub>${i},${n}</sub> = φ<sub>${i},${n}</sub>·z<sub>${n}</sub> = ${f(phi[ii], 5)}·${f(z, 4)} = <b>${f(pm.u[j][ii] * 100, 4)} cm</b>`));
-    o.push(P(`Δ<sub>${i},${n}</sub> = u<sub>${i},${n}</sub> − u<sub>${i - 1},${n}</sub> = ${f(pm.u[j][ii] * 100, 4)} − ${f(ii > 0 ? pm.u[j][ii - 1] * 100 : 0, 4)} = ${f(pm.drift[j][ii] * 100, 4)} cm`));
-    o.push(P(`F<sub>${i},${n}</sub> = m<sub>${i}</sub>·φ<sub>${i},${n}</sub>·Γ<sub>${n}</sub>·S<sub>a,${n}</sub>·g = ${f(d.m[ii], 2)}·${f(phi[ii], 5)}·${f(mo.Gamma[j], 5)}·${f(m.Sa, 5)}·9,81 = <b>${f(pm.F[j][ii], 3)} kN</b>`));
-    o.push(P(`V<sub>${i},${n}</sub> = Σ<sub>j=${i}…${N}</sub> F<sub>j,${n}</sub> = ${pm.F[j].slice(ii).map(x => f(x, 2)).join(" + ")} = ${f(pm.V[j][ii], 3)} kN`));
-    o.push(`<h4>Combinación SRSS en el piso ${i} (${nr.nModos} modos)</h4>`);
-    o.push(P(`u<sub>${i}</sub> = √(Σ u<sub>${i},n</sub>²) = √(${pm.u.map(x => sq(x[ii] * 100, 4)).join(" + ")}) = <b>${f(nr.res.u[ii] * 100, 4)} cm</b>`));
-    o.push(P(`Δ<sub>${i}</sub> = √(${pm.drift.map(x => sq(x[ii] * 100, 4)).join(" + ")}) = <b>${f(nr.res.drift[ii] * 100, 4)} cm</b> → Δ/h = ${f(nr.res.drift[ii] * 100, 4)}/${f(d.h[ii] * 100, 1)} = ${f(nr.res.driftRel[ii], 6)}`));
-    o.push(P(`V<sub>${i}</sub> = √(${pm.V.map(x => sq(x[ii], 2)).join(" + ")}) = <b>${f(nr.res.V[ii], 3)} kN</b>`));
-    o.push(`<h4>Resultados globales</h4>`);
-    o.push(P(`Q0 = V<sub>1</sub> = √(${pm.V.map(x => sq(x[0], 2)).join(" + ")}) = <b>${f(nr.res.Q0, 2)} kN</b> · ABSSUM = ${pm.V.map(x => f(Math.abs(x[0]), 2)).join(" + ")} = ${f(nr.res.Q0abs, 2)} kN`));
-    o.push(P(`M0,${n} = Σ F<sub>i,${n}</sub>·H<sub>i</sub> = ${pm.F[j].map((x, q) => `${f(x, 2)}·${f(r.prop.H[q], 2)}`).join(" + ")} = ${f(pm.M0[j], 1)} kN·m`));
-    o.push(P(`M0 = √(${pm.M0.map(x => sq(x, 1)).join(" + ")}) = <b>${f(nr.res.M0, 1)} kN·m</b>`));
-    return fin(o.join(""));
+    X.sec(`Respuesta del modo ${n} en el piso ${i} — ${nr.nombre}`);
+    X.p(`Coordenada modal z<sub>${n}</sub>`, "z = Γ·S<sub>d</sub>", `${f(mo.Gamma[j], 5)}·${f(m.Sd * 100, 4)}`, R(f(z, 4), "cm"), "Notación de clases");
+    X.p(`Desplazamiento u<sub>${i},${n}</sub>`, "u = φ·z", `${f(phi[ii], 5)}·${f(z, 4)}`, R(f(pm.u[j][ii] * 100, 4), "cm"), "u = Σφ<sub>n</sub>z<sub>n</sub>");
+    X.p(`Deriva Δ<sub>${i},${n}</sub>`, `u<sub>${i}</sub> − u<sub>${i - 1}</sub>`, `${f(pm.u[j][ii] * 100, 4)} − ${f(ii > 0 ? pm.u[j][ii - 1] * 100 : 0, 4)}`, R(f(pm.drift[j][ii] * 100, 4), "cm"), "");
+    X.p(`Fuerza lateral F<sub>${i},${n}</sub>`, "F = m·φ·Γ·S<sub>a</sub>·g", `${f(d.m[ii], 2)}·${f(phi[ii], 5)}·${f(mo.Gamma[j], 5)}·${f(m.Sa, 5)}·9,81`, R(f(pm.F[j][ii], 3), "kN"), "");
+    X.p(`Corte V<sub>${i},${n}</sub>`, `Σ<sub>j=${i}…${N}</sub> F<sub>j,${n}</sub>`, pm.F[j].slice(ii).map(x => f(x, 2)).join(" + "), R(f(pm.V[j][ii], 3), "kN"), "");
+    X.sec(`Combinación SRSS en el piso ${i} (${nr.nModos} modos)`);
+    X.p(`u<sub>${i}</sub>`, "√(Σ u<sub>n</sub>²)", `√(${pm.u.map(x => sq(x[ii] * 100, 4)).join(" + ")})`, R(f(nr.res.u[ii] * 100, 4), "cm"), "SRSS (enunciado 1.3 d)");
+    X.p(`Δ<sub>${i}</sub>`, "√(Σ Δ<sub>n</sub>²)", `√(${pm.drift.map(x => sq(x[ii] * 100, 4)).join(" + ")})`, R(f(nr.res.drift[ii] * 100, 4), "cm"), "SRSS");
+    X.p(`Δ<sub>${i}</sub>/h<sub>${i}</sub>`, "Δ/h", `${f(nr.res.drift[ii] * 100, 4)}/${f(d.h[ii] * 100, 1)}`, R(f(nr.res.driftRel[ii], 6)), "");
+    X.p(`V<sub>${i}</sub>`, "√(Σ V<sub>n</sub>²)", `√(${pm.V.map(x => sq(x[ii], 2)).join(" + ")})`, R(f(nr.res.V[ii], 3), "kN"), "SRSS");
+    X.sec("Resultados globales");
+    X.p("Corte basal Q0", "√(Σ V<sub>1,n</sub>²)", `√(${pm.V.map(x => sq(x[0], 2)).join(" + ")})`, R(f(nr.res.Q0, 2), "kN"), "SRSS");
+    X.p("Q0 (ABSSUM, referencia)", "Σ|V<sub>1,n</sub>|", pm.V.map(x => f(Math.abs(x[0]), 2)).join(" + "), R(f(nr.res.Q0abs, 2), "kN"), "Enunciado 1.3 d");
+    X.p(`Momento volcante modo ${n}`, "M0 = Σ F<sub>i</sub>·H<sub>i</sub>", pm.F[j].map((x, q) => `${f(x, 2)}·${f(r.prop.H[q], 2)}`).join(" + "), R(f(pm.M0[j], 1), "kN·m"), "");
+    X.p("Momento volcante M0", "√(Σ M0<sub>n</sub>²)", `√(${pm.M0.map(x => sq(x, 1)).join(" + ")})`, R(f(nr.res.M0, 1), "kN·m"), "SRSS");
+    return X.html();
   }
 
   // e) Verificaciones, norma k
   function memE(r, k) {
-    const p = r.prop, nr = r.normas[k], c = nr.ctx, v = nr.verif, rs = nr.res, d = r.datos, N = d.N;
-    const conS = nr.id === "n2026";
-    const o = [];
-    o.push(`<h4>Corte basal mínimo y máximo (${nr.nombre})</h4>`);
-    o.push(P(`Q<sub>min</sub> = I·${conS ? "S·" : ""}A0·P/(6g) = ${f(c.I, 1)}·${conS ? f(c.S, 2) + "·" : ""}${f(c.A0, 2)}·${f(p.P, 1)}/6 = <b>${f(v.Qmin, 2)} kN</b>`));
-    o.push(P(`C<sub>max</sub> = 0,35·S·A0/g = 0,35·${f(c.S, 2)}·${f(c.A0, 2)} = ${f(0.35 * c.S * c.A0, 4)} → Q<sub>max</sub> = I·C<sub>max</sub>·P = ${f(c.I, 1)}·${f(0.35 * c.S * c.A0, 4)}·${f(p.P, 1)} = <b>${f(v.Qmax, 2)} kN</b>`));
-    o.push(P(`Q0 = ${f(rs.Q0, 2)} kN → ${v.fMin > 1 ? `Q0 < Q<sub>min</sub> → factor = Q<sub>min</sub>/Q0 = ${f(v.Qmin, 2)}/${f(rs.Q0, 2)} = <b>${f(v.fMin, 4)}</b> (se escalan desplazamientos y fuerzas)` : v.fMax < 1 ? `Q0 > Q<sub>max</sub> → las fuerzas se pueden reducir por Q<sub>max</sub>/Q0 = ${f(v.fMax, 4)} (no los desplazamientos)` : `Q<sub>min</sub> ≤ Q0 ≤ Q<sub>max</sub> → <b>no se escala</b>`}`));
-    o.push(`<h4>Deformación de entrepiso</h4>`);
+    const p = r.prop, nr = r.normas[k], c = nr.ctx, v = nr.verif, rs = nr.res, d = r.datos, N = d.N, RF = NORMAS[nr.id].ref, X = Pasos();
+    const conS = nr.id === "n2026", Cmax = 0.35 * c.S * c.A0;
+    X.sec(`Corte basal — ${nr.nombre}`);
+    X.p("Corte basal mínimo Q<sub>min</sub>", `Q<sub>min</sub> = I·${conS ? "S·" : ""}A0·P/(6g)`, `${f(c.I, 1)}·${conS ? f(c.S, 2) + "·" : ""}${f(c.A0, 2)}·${f(p.P, 1)}/6`, R(f(v.Qmin, 2), "kN"), RF.Qmin);
+    X.p("Coeficiente sísmico máximo C<sub>max</sub>", "C<sub>max</sub> = 0,35·S·A0/g", `0,35·${f(c.S, 2)}·${f(c.A0, 2)}`, R(f(Cmax, 4)), RF.Cmax);
+    X.p("Corte basal máximo Q<sub>max</sub>", "Q<sub>max</sub> = I·C<sub>max</sub>·P", `${f(c.I, 1)}·${f(Cmax, 4)}·${f(p.P, 1)}`, R(f(v.Qmax, 2), "kN"), RF.Qmax);
+    const res = v.fMin > 1 ? `Q0 = ${f(rs.Q0, 2)} < Q<sub>min</sub> → escalar ×<b>${f(v.fMin, 4)}</b>` : v.fMax < 1 ? `Q0 > Q<sub>max</sub> → fuerzas ×${f(v.fMax, 4)} (opcional)` : "<b>no se escala</b>";
+    X.p("Comparación", "Q<sub>min</sub> ≤ Q0 ≤ Q<sub>max</sub>", `${f(v.Qmin, 2)} ≤ ${f(rs.Q0, 2)} ≤ ${f(v.Qmax, 2)}`, res, `${RF.Qmin} / ${RF.Qmax}`);
+    X.sec("Deformación de entrepiso");
     const ip = v.pisoCritico - 1;
-    o.push(P(`Piso crítico ${v.pisoCritico}: Δ/h = ${f(rs.driftRel[ip], 6)}·${f(v.fMin, 4)} = <b>${f(v.driftDiseno[ip], 6)}</b> ${v.driftDiseno[ip] <= v.limite + 1e-12 ? "≤" : ">"} ${f(v.limite, 4)} → <b>${v.cumpleDeriva ? "CUMPLE" : "NO CUMPLE"}</b>`));
+    X.p(`Deriva de diseño, piso crítico ${v.pisoCritico}`, "(Δ/h)·factor", `${f(rs.driftRel[ip], 6)}·${f(v.fMin, 4)}`, R(f(v.driftDiseno[ip], 6)), RF.deriva);
+    X.p("Verificación", `Δ/h ≤ ${f(v.limite, 4)}`, `${f(v.driftDiseno[ip], 6)} ${v.cumpleDeriva ? "≤" : ">"} ${f(v.limite, 4)}`, `<b class="${v.cumpleDeriva ? "si" : "no"}">${v.cumpleDeriva ? "CUMPLE" : "NO CUMPLE"}</b>`, RF.deriva);
     if (v.deltaU !== null) {
-      o.push(`<h4>Desplazamiento de diseño del techo</h4>`);
+      X.sec("Desplazamiento de diseño del techo");
       const Sde = NORMAS[nr.id].SdeElastico(v.Tag, c);
-      o.push(P(`T<sub>ag</sub> = ${f(d.factorTag, 2)}·T* = ${f(d.factorTag, 2)}·${f(r.mod.Tast, 4)} = ${f(v.Tag, 4)} s → S<sub>de</sub>(T<sub>ag</sub>) = ${f(Sde * 100, 3)} cm`));
-      o.push(P(`δu = 1,3·${conS ? "I·" : ""}S<sub>de</sub>(T<sub>ag</sub>) = 1,3·${conS ? f(c.I, 1) + "·" : ""}${f(Sde * 100, 3)} = <b>${f(v.deltaU * 100, 3)} cm</b> (δu/H = ${f(v.deltaU / p.H[N - 1], 5)})`));
+      X.p("Período agrietado T<sub>ag</sub>", "T<sub>ag</sub> = factor·T*", `${f(d.factorTag, 2)}·${f(r.mod.Tast, 4)}`, R(f(v.Tag, 4), "s"), nr.id === "ds117" ? "D.S. 117, art. 9 (≈1,5·T bruto)" : "NCh433:2026, 5.9.5 (Tag según NCh430)");
+      X.p("S<sub>de</sub>(T<sub>ag</sub>)", nr.id === "ds117" ? "T²/(4π²)·S<sub>ae</sub>" : "T²/(4π²)·α·A0·C<sub>d</sub>*", "", R(f(Sde * 100, 3), "cm"), RF.Sde);
+      X.p("δu", `δu = 1,3·${conS ? "I·" : ""}S<sub>de</sub>(T<sub>ag</sub>)`, `1,3·${conS ? f(c.I, 1) + "·" : ""}${f(Sde * 100, 3)}`, R(f(v.deltaU * 100, 3), "cm") + ` (δu/H = ${f(v.deltaU / p.H[N - 1], 5)})`, RF.deltaU);
     }
-    return fin(o.join(""));
+    return X.html();
   }
 
   // Caja desplegable "Cálculo paso a paso" con selectores

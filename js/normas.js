@@ -229,6 +229,28 @@ NORMAS.n2026 = {
   ]
 };
 
+/* Referencias cortas (tabla / cláusula / ecuación) usadas en el cálculo paso a paso */
+NORMAS.of96.ref = {
+  A0: "NCh433 Of.96, Tabla 6.2 (6.2.3.2)", I: "NCh433 Of.96, Tabla 6.1 (4.3)", suelo: "NCh433 Of.96, Tabla 6.3",
+  R0: "NCh433 Of.96, Tabla 5.1 (5.7.1)", Rast: "NCh433 Of.96, 6.3.5.3, ec. (10)", alpha: "NCh433 Of.96, 6.3.5.2, ec. (9)",
+  Sa: "NCh433 Of.96, 6.3.5.1, ec. (8)", Sd: "Pseudo-espectro: Sd = (T/2π)²·Sa·g", Qmin: "NCh433 Of.96, 6.3.7.1",
+  Cmax: "NCh433 Of.96, Tabla 6.4 (R = 7)", Qmax: "NCh433 Of.96, 6.3.7.2", deriva: "NCh433 Of.96, 5.9.2", deltaU: null
+};
+NORMAS.ds117.ref = {
+  A0: "D.S. 117, art. 14 (tabla A0 y Z)", I: "D.S. 117, art. 12 → NCh433 Tabla 6.1", suelo: "D.S. 117, art. 14 (tablas de suelo y espectro)",
+  Sae: "D.S. 117, art. 13 (figura del espectro)", R0: "NCh433 Of.96, Tabla 5.1 (supletoria, art. 1)", Rast: "NCh433 Of.96, 6.3.5.3, ec. (10) (supletoria)",
+  Sa: "D.S. 117, art. 12, ec. (9)", Sde: "D.S. 117, art. 9", Sd: "Enunciado: Sde evaluado con R*", Qmin: "NCh433 Of.96, 6.3.7.1 (supletoria)",
+  Cmax: "NCh433 Of.96, Tabla 6.4 (supletoria)", Qmax: "NCh433 Of.96, 6.3.7.2 (supletoria)", deriva: "NCh433 Of.96, 5.9.2 (supletoria)", deltaU: "D.S. 117, art. 9"
+};
+NORMAS.n2026.ref = {
+  A0: "NCh433:2026, Tabla 7 (6.2.3)", I: "NCh433:2026, Tabla 6 (categoría: Tabla 3)", suelo: "NCh433:2026, Tabla 8",
+  R0: "NCh433:2026, Tabla 5 (5.7)", Rast: "NCh433:2026, 6.3.4.3, ec. (10)", alpha: "NCh433:2026, 6.3.4.2, ec. (9)",
+  Sa: "NCh433:2026, 6.3.4.1, ec. (8)", Cd: "NCh433:2026, Tabla 10", Sde: "NCh433:2026, 6.3.4.4, ec. (11)", Sd: "Enunciado: Sde evaluado con R*",
+  Qmin: "NCh433:2026, 6.3.6.1", Cmax: "NCh433:2026, Tabla 9 (R ≥ 6)", Qmax: "NCh433:2026, 6.3.6.2",
+  deriva: "NCh433:2026, 5.9.2 y Tabla 5", deltaU: "NCh433:2026, 5.9.5, ec. (2)"
+};
+HORMIGON.ref = { grado: "NCh170:2016 (grado G = f'c)", Ec: "ACI 318-08 §8.5.1 (D.S. 60)" };
+
 const LISTA_NORMAS = ["of96", "ds117", "n2026"];
 
 if (typeof module !== "undefined") module.exports = { G, HORMIGON, ZONAS, SUELOS_CASO, NORMAS, LISTA_NORMAS, alphaNCh433, RestrellaPeriodo };

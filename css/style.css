@@ -244,3 +244,17 @@ details.pasos summary { cursor: pointer; font-weight: 700; color: var(--azul-osc
 details.pasos .memoria { border-left: none; padding-left: 0; }
 details.pasos .memoria h4 { font-size: .9rem; margin-top: 12px; }
 @media print { details.pasos { break-inside: avoid; } }
+
+/* ---------- Pasos ordenados ---------- */
+.pasos-lista { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; }
+.paso-sec { margin: 12px 0 2px; font-weight: 700; color: var(--azul-osc); font-size: .9rem; border-bottom: 1px solid #cfe0f1; padding-bottom: 3px; }
+.pfila { display: grid; grid-template-columns: 28px minmax(170px, 1.1fr) minmax(0, 2.2fr) minmax(110px, auto); gap: 10px; align-items: center;
+  background: #fff; border: 1px solid #e1e9f2; border-radius: 8px; padding: 7px 10px; }
+.paso-n { width: 24px; height: 24px; border-radius: 50%; background: var(--azul-claro); color: var(--azul); font-weight: 700; font-size: .75rem; display: grid; place-items: center; }
+.paso-c { font-weight: 600; font-size: .86rem; display: flex; flex-direction: column; gap: 3px; }
+.paso-c .ref { font-weight: 500; font-size: .72rem; color: #7a5b12; background: #fff4d6; border: 1px solid #f0d58a; border-radius: 10px; padding: 1px 8px; align-self: flex-start; }
+.paso-f { font-family: "Cambria Math", Cambria, Georgia, serif; font-size: .93rem; min-width: 0; overflow-wrap: anywhere; }
+.paso-f .sust { color: var(--suave); font-size: .88rem; }
+.paso-r { font-family: "Cambria Math", Cambria, Georgia, serif; text-align: right; font-size: .95rem; color: var(--azul-osc); }
+.paso-r b.si { color: var(--verde); } .paso-r b.no { color: var(--rojo); }
+@media (max-width: 800px) { .pfila { grid-template-columns: 24px 1fr; } .paso-f, .paso-r { grid-column: 2; text-align: left; } }
