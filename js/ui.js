@@ -325,6 +325,13 @@
     cont.append(sm);
     actualizar();
 
+    // cajas de cálculo paso a paso (debajo del título de cada sección)
+    const insertar = (sel, caja) => $(sel).querySelector("h2").after(caja);
+    insertar("#sec-prop", cajaPasos(r, ["piso"], i => memA(r, i)));
+    insertar("#sec-modal", cajaPasos(r, ["modo"], n => memB(r, n)));
+    insertar("#sec-esp", cajaPasos(r, ["modo", "norma"], (n, k) => memC(r, n, k)));
+    insertar("#sec-resp", cajaPasos(r, ["piso", "modo", "norma"], (i, n, k) => memD(r, i, n, k)));
+    insertar("#sec-verif", cajaPasos(r, ["norma"], k => memE(r, k)));
     // pestañas por norma en las secciones c), d) y e)
     ["#sec-esp", "#sec-resp", "#sec-verif"].forEach(sel => pestanasNorma($(sel), r));
     cont.prepend(resumen(r));
@@ -336,60 +343,149 @@
   }
 
   /* ---------------- memoria de cálculo ---------------- */
-  function memoria(r, n, i, k) {
-    const d = r.datos, p = r.prop, mo = r.mod, nr = r.normas[k], c = nr.ctx, nor = NORMAS[nr.id];
-    const N = d.N, j = n - 1, ii = i - 1;
-    const m = nr.modos[j];
+  /* ---------------- cálculos paso a paso (por sección) ---------------- */
+  const P = t => `<p>${t}</p>`;
+  const fin = html => html.replace(/·/g, " · ");
+  const sq = (x, d) => (x < 0 ? `(${f(x, d)})` : f(x, d)) + "²";
+
+  // a) Propiedades del modelo, piso i
+  function memA(r, i) {
+    const d = r.datos, p = r.prop, ii = i - 1, N = d.N, k = p.k;
+    const o = [];
+    o.push(`<h4>Material</h4>`);
+    o.push(P(`f'c (${d.grado === "OTRO" ? "personalizado" : d.grado}) = ${f(p.fc, 1)} MPa`));
+    o.push(P(`E<sub>c</sub> = 4700·√f'c = 4700·√${f(p.fc, 1)} = ${f(p.EcMPa, 1)} MPa = <b>${f(p.Ec, 0)} kN/m²</b>`));
+    o.push(`<h4>Sección de columna</h4>`);
+    if (p.rect) o.push(P(`I = β·b·d³/12 = ${f(d.beta, 2)}·${f(p.b, 3)}·${f(p.dd, 3)}³/12 = <b>${fe(p.I, 5)} m⁴</b> (d en la dirección del sismo)`));
+    else o.push(P(`I = β·a⁴/12 = ${f(d.beta, 2)}·${f(p.dd, 3)}⁴/12 = <b>${fe(p.I, 5)} m⁴</b>`));
+    o.push(`<h4>Rigidez del piso ${i}</h4>`);
+    o.push(P(`k<sub>${i}</sub> = n<sub>${i}</sub>·12·E<sub>c</sub>·I/h<sub>${i}</sub>³ = ${d.n[ii]}·12·${f(p.Ec, 0)}·${fe(p.I, 5)}/${f(d.h[ii], 2)}³ = <b>${f(k[ii], 1)} kN/m</b>`));
+    o.push(`<h4>Ensamble de K (fila ${i})</h4>`);
+    const sup = i < N;
+    o.push(P(`K<sub>${i},${i}</sub> = k<sub>${i}</sub>${sup ? ` + k<sub>${i + 1}</sub>` : ""} = ${f(k[ii], 1)}${sup ? ` + ${f(k[ii + 1], 1)}` : ""} = <b>${f(p.K[ii][ii], 1)} kN/m</b>`));
+    if (i > 1) o.push(P(`K<sub>${i},${i - 1}</sub> = −k<sub>${i}</sub> = ${f(p.K[ii][ii - 1], 1)} kN/m`));
+    if (sup) o.push(P(`K<sub>${i},${i + 1}</sub> = −k<sub>${i + 1}</sub> = ${f(p.K[ii][ii + 1], 1)} kN/m`));
+    o.push(P(`M<sub>${i},${i}</sub> = m<sub>${i}</sub> = <b>${f(d.m[ii], 2)} t</b> (diafragma rígido, masa concentrada)`));
+    o.push(`<h4>Peso sísmico</h4>`);
+    o.push(P(`P = Σm<sub>i</sub>·g = (${d.m.map(x => f(x, 1)).join(" + ")})·9,81 = ${f(p.masaTotal, 2)}·9,81 = <b>${f(p.P, 1)} kN</b>`));
+    return fin(o.join(""));
+  }
+
+  // b) Análisis modal, modo n
+  function memB(r, n) {
+    const d = r.datos, p = r.prop, mo = r.mod, j = n - 1;
     const phi = mo.Phi.map(row => row[j]);
-    const sumGamma = d.m.map((mm, q) => `${f(mm, 2)}·${f(phi[q], 5)}`).join(" + ");
-    const li = [];
-    const L = (t) => li.push(`<p>${t}</p>`);
-    li.push(`<h4>1. Propiedades del piso ${i}</h4>`);
-    L(`f'c (${d.grado === "OTRO" ? "personalizado" : d.grado}) = ${f(p.fc, 1)} MPa → E<sub>c</sub> = 4700·√${f(p.fc, 1)} = ${f(p.EcMPa, 1)} MPa = ${f(p.Ec, 0)} kN/m²`);
-    if (p.rect) L(`I = β·b·d³/12 = ${f(d.beta, 2)}·${f(p.b, 3)} m·(${f(p.dd, 3)} m)³/12 = ${fe(p.I, 5)} m⁴  (d en la dirección del sismo)`);
-    else L(`I = β·a⁴/12 = ${f(d.beta, 2)}·(${f(p.dd, 3)} m)⁴/12 = ${fe(p.I, 5)} m⁴`);
-    L(`k<sub>${i}</sub> = n<sub>${i}</sub>·12·E<sub>c</sub>·I/h<sub>${i}</sub>³ = ${d.n[ii]}·12·${f(p.Ec, 0)}·${fe(p.I, 5)}/${f(d.h[ii], 2)}³ = <b>${f(p.k[ii], 1)} kN/m</b>`);
-    li.push(`<h4>2. Modo ${n}</h4>`);
-    L(`Del problema de valores propios (K − ω²M)φ = 0: ω<sub>${n}</sub>² = ${f(mo.w2[j], 3)} rad²/s² → ω<sub>${n}</sub> = <b>${f(mo.w[j], 4)} rad/s</b>`);
-    L(`f<sub>${n}</sub> = ω/2π = ${f(mo.f[j], 4)} Hz ; T<sub>${n}</sub> = 2π/ω = <b>${f(mo.T[j], 4)} s</b>`);
-    L(`φ<sub>${n}</sub> (normalizado con φᵀMφ = 1) = [${phi.map(x => f(x, 5)).join("; ")}]ᵀ`);
-    L(`Γ<sub>${n}</sub> = φ<sub>${n}</sub>ᵀ·M·1 = ${sumGamma} = <b>${f(mo.Gamma[j], 5)}</b>`);
-    L(`M*<sub>${n}</sub> = Γ<sub>${n}</sub>² = ${f(mo.Mstar[j], 4)} t (${f(mo.pct[j], 2)} % de Σm = ${f(p.masaTotal, 2)} t)`);
-    li.push(`<h4>3. Espectro (${nr.nombre}), modo ${n}</h4>`);
-    L(`T* = ${f(mo.Tast, 4)} s → R* = 1 + T*/(0,10·T0 + T*/R0) = 1 + ${f(mo.Tast, 4)}/(0,10·${f(c.T0, 2)} + ${f(mo.Tast, 4)}/${nr.R0}) = <b>${f(c.Rast, 4)}</b>`);
+    const o = [];
+    o.push(`<h4>Valores propios</h4>`);
+    o.push(P(`(K − ω²M)·φ = 0 → det(K − ω²M) = 0 → ω<sub>${n}</sub>² = <b>${f(mo.w2[j], 3)} rad²/s²</b>`));
+    o.push(P(`ω<sub>${n}</sub> = √${f(mo.w2[j], 3)} = <b>${f(mo.w[j], 4)} rad/s</b>`));
+    o.push(P(`f<sub>${n}</sub> = ω<sub>${n}</sub>/2π = ${f(mo.w[j], 4)}/2π = ${f(mo.f[j], 4)} Hz`));
+    o.push(P(`T<sub>${n}</sub> = 2π/ω<sub>${n}</sub> = 2π/${f(mo.w[j], 4)} = <b>${f(mo.T[j], 4)} s</b>`));
+    o.push(`<h4>Forma modal normalizada</h4>`);
+    const nrm = d.m.reduce((s2, mm, q) => s2 + mm * phi[q] * phi[q], 0);
+    o.push(P(`φ<sub>${n}</sub> = [${phi.map(x => f(x, 5)).join("; ")}]ᵀ`));
+    o.push(P(`φ<sub>${n}</sub>ᵀMφ<sub>${n}</sub> = Σm<sub>i</sub>φ<sub>i</sub>² = ${d.m.map((mm, q) => `${f(mm, 1)}·${sq(phi[q], 4)}`).join(" + ")} = <b>${f(nrm, 6)}</b> ✔`));
+    o.push(`<h4>Participación</h4>`);
+    o.push(P(`Γ<sub>${n}</sub> = φ<sub>${n}</sub>ᵀ·M·1 = ${d.m.map((mm, q) => `${f(mm, 2)}·${f(phi[q], 5)}`).join(" + ")} = <b>${f(mo.Gamma[j], 5)}</b>`));
+    o.push(P(`M*<sub>${n}</sub> = Γ<sub>${n}</sub>² = ${f(mo.Gamma[j], 5)}² = <b>${f(mo.Mstar[j], 4)} t</b> → ${f(mo.Mstar[j], 4)}/${f(p.masaTotal, 2)} = ${f(mo.pct[j], 2)} % (acumulado ${f(mo.pctAcum[j], 2)} %)`));
+    o.push(`<h4>Período T*</h4>`);
+    o.push(P(`El modo con mayor M* es el modo ${mo.nMax + 1} (M* = ${f(mo.Mstar[mo.nMax], 3)} t) → <b>T* = ${f(mo.Tast, 4)} s</b>`));
+    return fin(o.join(""));
+  }
+
+  // c) Espectro, modo n, norma k
+  function memC(r, n, k) {
+    const mo = r.mod, nr = r.normas[k], c = nr.ctx, nor = NORMAS[nr.id], j = n - 1, m = nr.modos[j];
+    const o = [];
+    o.push(`<h4>Parámetros (${nr.nombre})</h4>`);
+    o.push(P(`Zona ${r.datos.zona} → A0 = ${f(c.A0, 2)} g · Categoría ${r.datos.categoria} → I = ${f(c.I, 1)} · Suelo ${c.suelo} → S = ${f(c.S, 2)}, T0 = ${f(c.T0, 2)} s, p = ${c.p} · R0 = ${nr.R0}`));
+    o.push(P(`R* = 1 + T*/(0,10·T0 + T*/R0) = 1 + ${f(mo.Tast, 4)}/(0,10·${f(c.T0, 2)} + ${f(mo.Tast, 4)}/${nr.R0}) = <b>${f(c.Rast, 4)}</b>`));
+    o.push(`<h4>Modo ${n}: T<sub>${n}</sub> = ${f(m.T, 4)} s</h4>`);
     if (nr.id === "ds117") {
-      L(`Suelo ${c.suelo}: Tb = ${c.Tb}, Tc = ${c.Tc}, Td = ${c.Td} s, p = ${c.p}; Z = ${c.Z}`);
-      L(`S<sub>ae</sub>(${f(m.T, 4)}) = ${f(nor.SaeCm(m.T, c), 2)} cm/s² = ${f(m.SaE, 4)} g`);
-      L(`S<sub>a</sub> = S<sub>ae</sub>/(R*/I) = ${f(m.SaE, 4)}/(${f(c.Rast, 4)}/${f(c.I, 1)}) = <b>${f(m.Sa, 5)} g</b>`);
-      L(`S<sub>de</sub> = T²/(4π²)·S<sub>ae</sub> = ${f(m.T, 4)}²/(4π²)·${f(nor.SaeCm(m.T, c), 2)} = ${f(m.SdeE * 100, 4)} cm → S<sub>d</sub> = S<sub>de</sub>·I/R* = <b>${f(m.Sd * 100, 4)} cm</b>`);
+      const Tn = m.T, tramo = Tn <= c.Tb ? `rama lineal (T ≤ Tb = ${c.Tb})` : Tn <= c.Tc ? `meseta (Tb < T ≤ Tc = ${c.Tc}): αAA = ${c.aAA}·${c.Z}` : Tn <= c.Td ? `rama de velocidad: 2π/T^p·αVV = 2π/${f(Tn, 4)}^${c.p}·${f(c.aVV * c.Z, 2)}` : `rama de desplazamiento: 4π²/T²·αDD = 4π²/${f(Tn, 4)}²·${f(c.aDD * c.Z, 2)}`;
+      o.push(P(`S<sub>ae</sub>: ${tramo} = ${f(nor.SaeCm(Tn, c), 2)} cm/s² = <b>${f(m.SaE, 4)} g</b>`));
+      o.push(P(`S<sub>a</sub> = S<sub>ae</sub>/(R*/I) = ${f(m.SaE, 4)}/(${f(c.Rast, 4)}/${f(c.I, 1)}) = <b>${f(m.Sa, 5)} g</b>`));
+      o.push(P(`S<sub>de</sub> = T²/(4π²)·S<sub>ae</sub> = ${f(Tn, 4)}²/(4π²)·${f(nor.SaeCm(Tn, c), 2)} = ${f(m.SdeE * 100, 4)} cm`));
+      o.push(P(`S<sub>d</sub> = S<sub>de</sub>·I/R* = ${f(m.SdeE * 100, 4)}·${f(c.I, 1)}/${f(c.Rast, 4)} = <b>${f(m.Sd * 100, 4)} cm</b>`));
     } else {
-      L(`α = (1 + 4,5·(T<sub>n</sub>/T0)^p)/(1 + (T<sub>n</sub>/T0)³) = (1 + 4,5·(${f(m.T, 4)}/${f(c.T0, 2)})^${c.p})/(1 + (${f(m.T, 4)}/${f(c.T0, 2)})³) = <b>${f(m.forma, 5)}</b>`);
+      o.push(P(`α = (1 + 4,5·(T<sub>n</sub>/T0)^p)/(1 + (T<sub>n</sub>/T0)³) = (1 + 4,5·(${f(m.T, 4)}/${f(c.T0, 2)})^${c.p})/(1 + (${f(m.T, 4)}/${f(c.T0, 2)})³) = <b>${f(m.forma, 5)}</b>`));
       if (nr.id === "of96") {
-        L(`S<sub>a</sub> = I·A0·α/R* = ${f(c.I, 1)}·${f(c.A0, 2)}·${f(m.forma, 5)}/${f(c.Rast, 4)} = <b>${f(m.Sa, 5)} g</b>`);
-        L(`S<sub>d</sub> = (T/2π)²·S<sub>a</sub>·g = (${f(m.T, 4)}/2π)²·${f(m.Sa, 5)}·9,81 = <b>${f(m.Sd * 100, 4)} cm</b>`);
+        o.push(P(`S<sub>a</sub> = I·A0·α/R* = ${f(c.I, 1)}·${f(c.A0, 2)}·${f(m.forma, 5)}/${f(c.Rast, 4)} = <b>${f(m.Sa, 5)} g</b>`));
+        o.push(P(`S<sub>d</sub> = (T/2π)²·S<sub>a</sub>·g = (${f(m.T, 4)}/2π)²·${f(m.Sa, 5)}·9,81 = <b>${f(m.Sd * 100, 4)} cm</b>`));
       } else {
-        L(`S<sub>a</sub> = I·S·A0·α/R* = ${f(c.I, 1)}·${f(c.S, 2)}·${f(c.A0, 2)}·${f(m.forma, 5)}/${f(c.Rast, 4)} = <b>${f(m.Sa, 5)} g</b>`);
-        L(`C<sub>d</sub>*(${f(m.T, 4)}; suelo ${c.suelo}) = ${f(m.Cd, 4)}`);
-        L(`S<sub>de</sub> = T²/(4π²)·α·A0·C<sub>d</sub>* = ${f(m.T, 4)}²/(4π²)·${f(m.forma, 5)}·${f(c.A0 * 981, 1)}·${f(m.Cd, 4)} = ${f(m.SdeE * 100, 4)} cm → S<sub>d</sub> = S<sub>de</sub>·I/R* = <b>${f(m.Sd * 100, 4)} cm</b>`);
+        o.push(P(`S<sub>a</sub> = I·S·A0·α/R* = ${f(c.I, 1)}·${f(c.S, 2)}·${f(c.A0, 2)}·${f(m.forma, 5)}/${f(c.Rast, 4)} = <b>${f(m.Sa, 5)} g</b>`));
+        o.push(P(`C<sub>d</sub>*(T = ${f(m.T, 4)} s; suelo ${c.suelo}) = ${f(m.Cd, 4)} (Tabla 10)`));
+        o.push(P(`S<sub>de</sub> = T²/(4π²)·α·A0·C<sub>d</sub>* = ${f(m.T, 4)}²/(4π²)·${f(m.forma, 5)}·${f(c.A0 * 981, 1)}·${f(m.Cd, 4)} = ${f(m.SdeE * 100, 4)} cm`));
+        o.push(P(`S<sub>d</sub> = S<sub>de</sub>·I/R* = ${f(m.SdeE * 100, 4)}·${f(c.I, 1)}/${f(c.Rast, 4)} = <b>${f(m.Sd * 100, 4)} cm</b>`));
       }
     }
-    li.push(`<h4>4. Respuesta del piso ${i} en el modo ${n}</h4>`);
-    if (j < nr.nModos) {
-      const pm = nr.res.porModo;
-      L(`z<sub>${n}</sub> = Γ<sub>${n}</sub>·S<sub>d</sub> = ${f(mo.Gamma[j], 5)}·${f(m.Sd, 6)} m = ${f(mo.Gamma[j] * m.Sd * 100, 4)} cm`);
-      L(`u<sub>${i},${n}</sub> = φ<sub>${i},${n}</sub>·z<sub>${n}</sub> = ${f(phi[ii], 5)}·${f(mo.Gamma[j] * m.Sd * 100, 4)} = <b>${f(pm.u[j][ii] * 100, 4)} cm</b>`);
-      L(`Δ<sub>${i},${n}</sub> = u<sub>${i},${n}</sub> − u<sub>${i - 1},${n}</sub> = ${f(pm.u[j][ii] * 100, 4)} − ${f(ii > 0 ? pm.u[j][ii - 1] * 100 : 0, 4)} = ${f(pm.drift[j][ii] * 100, 4)} cm`);
-      L(`F<sub>${i},${n}</sub> = m<sub>${i}</sub>·φ<sub>${i},${n}</sub>·Γ<sub>${n}</sub>·S<sub>a</sub>·g = ${f(d.m[ii], 2)}·${f(phi[ii], 5)}·${f(mo.Gamma[j], 5)}·${f(m.Sa, 5)}·9,81 = <b>${f(pm.F[j][ii], 3)} kN</b>`);
-      L(`V<sub>${i},${n}</sub> = Σ<sub>j≥${i}</sub> F<sub>j,${n}</sub> = ${f(pm.V[j][ii], 3)} kN`);
-      li.push(`<h4>5. Combinación SRSS en el piso ${i} (${nr.nModos} modos)</h4>`);
-      L(`u<sub>${i}</sub> = √(Σ u<sub>${i},n</sub>²) = √(${pm.u.map(x => f(x[ii] * 100, 4) + "²").join(" + ")}) = <b>${f(nr.res.u[ii] * 100, 4)} cm</b>`);
-      L(`Δ<sub>${i}</sub> = √(Σ Δ<sub>${i},n</sub>²) = ${f(nr.res.drift[ii] * 100, 4)} cm → Δ/h = ${f(nr.res.drift[ii] * 100, 4)}/${f(d.h[ii] * 100, 1)} = ${f(nr.res.driftRel[ii], 6)}`);
-      L(`V<sub>${i}</sub> = √(${pm.V.map(x => f(x[ii], 2) + "²").join(" + ")}) = <b>${f(nr.res.V[ii], 3)} kN</b>`);
-      L(`Escala por corte mínimo: ${nr.verif.fMin > 1 ? `Q0 = ${f(nr.res.Q0, 2)} < Qmin = ${f(nr.verif.Qmin, 2)} → ×${f(nr.verif.fMin, 4)} → Δ/h diseño = ${f(nr.verif.driftDiseno[ii], 6)}` : "no corresponde (Q0 ≥ Qmin)"}; límite ${f(nr.verif.limite, 4)} → <b>${nr.verif.driftDiseno[ii] <= nr.verif.limite + 1e-12 ? "cumple" : "NO cumple"}</b>`);
-    } else {
-      L(`El modo ${n} no está entre los ${nr.nModos} modos considerados.`);
+    return fin(o.join(""));
+  }
+
+  // d) Respuesta, piso i, modo n, norma k
+  function memD(r, i, n, k) {
+    const d = r.datos, mo = r.mod, nr = r.normas[k], j = n - 1, ii = i - 1, m = nr.modos[j], N = d.N;
+    const phi = mo.Phi.map(row => row[j]), pm = nr.res.porModo;
+    const o = [];
+    if (j >= nr.nModos) return P(`El modo ${n} no está entre los ${nr.nModos} modos considerados.`);
+    o.push(`<h4>Modo ${n}, piso ${i} (${nr.nombre})</h4>`);
+    const z = mo.Gamma[j] * m.Sd * 100;
+    o.push(P(`z<sub>${n}</sub> = Γ<sub>${n}</sub>·S<sub>d,${n}</sub> = ${f(mo.Gamma[j], 5)}·${f(m.Sd * 100, 4)} cm = ${f(z, 4)} cm`));
+    o.push(P(`u<sub>${i},${n}</sub> = φ<sub>${i},${n}</sub>·z<sub>${n}</sub> = ${f(phi[ii], 5)}·${f(z, 4)} = <b>${f(pm.u[j][ii] * 100, 4)} cm</b>`));
+    o.push(P(`Δ<sub>${i},${n}</sub> = u<sub>${i},${n}</sub> − u<sub>${i - 1},${n}</sub> = ${f(pm.u[j][ii] * 100, 4)} − ${f(ii > 0 ? pm.u[j][ii - 1] * 100 : 0, 4)} = ${f(pm.drift[j][ii] * 100, 4)} cm`));
+    o.push(P(`F<sub>${i},${n}</sub> = m<sub>${i}</sub>·φ<sub>${i},${n}</sub>·Γ<sub>${n}</sub>·S<sub>a,${n}</sub>·g = ${f(d.m[ii], 2)}·${f(phi[ii], 5)}·${f(mo.Gamma[j], 5)}·${f(m.Sa, 5)}·9,81 = <b>${f(pm.F[j][ii], 3)} kN</b>`));
+    o.push(P(`V<sub>${i},${n}</sub> = Σ<sub>j=${i}…${N}</sub> F<sub>j,${n}</sub> = ${pm.F[j].slice(ii).map(x => f(x, 2)).join(" + ")} = ${f(pm.V[j][ii], 3)} kN`));
+    o.push(`<h4>Combinación SRSS en el piso ${i} (${nr.nModos} modos)</h4>`);
+    o.push(P(`u<sub>${i}</sub> = √(Σ u<sub>${i},n</sub>²) = √(${pm.u.map(x => sq(x[ii] * 100, 4)).join(" + ")}) = <b>${f(nr.res.u[ii] * 100, 4)} cm</b>`));
+    o.push(P(`Δ<sub>${i}</sub> = √(${pm.drift.map(x => sq(x[ii] * 100, 4)).join(" + ")}) = <b>${f(nr.res.drift[ii] * 100, 4)} cm</b> → Δ/h = ${f(nr.res.drift[ii] * 100, 4)}/${f(d.h[ii] * 100, 1)} = ${f(nr.res.driftRel[ii], 6)}`));
+    o.push(P(`V<sub>${i}</sub> = √(${pm.V.map(x => sq(x[ii], 2)).join(" + ")}) = <b>${f(nr.res.V[ii], 3)} kN</b>`));
+    o.push(`<h4>Resultados globales</h4>`);
+    o.push(P(`Q0 = V<sub>1</sub> = √(${pm.V.map(x => sq(x[0], 2)).join(" + ")}) = <b>${f(nr.res.Q0, 2)} kN</b> · ABSSUM = ${pm.V.map(x => f(Math.abs(x[0]), 2)).join(" + ")} = ${f(nr.res.Q0abs, 2)} kN`));
+    o.push(P(`M0,${n} = Σ F<sub>i,${n}</sub>·H<sub>i</sub> = ${pm.F[j].map((x, q) => `${f(x, 2)}·${f(r.prop.H[q], 2)}`).join(" + ")} = ${f(pm.M0[j], 1)} kN·m`));
+    o.push(P(`M0 = √(${pm.M0.map(x => sq(x, 1)).join(" + ")}) = <b>${f(nr.res.M0, 1)} kN·m</b>`));
+    return fin(o.join(""));
+  }
+
+  // e) Verificaciones, norma k
+  function memE(r, k) {
+    const p = r.prop, nr = r.normas[k], c = nr.ctx, v = nr.verif, rs = nr.res, d = r.datos, N = d.N;
+    const conS = nr.id === "n2026";
+    const o = [];
+    o.push(`<h4>Corte basal mínimo y máximo (${nr.nombre})</h4>`);
+    o.push(P(`Q<sub>min</sub> = I·${conS ? "S·" : ""}A0·P/(6g) = ${f(c.I, 1)}·${conS ? f(c.S, 2) + "·" : ""}${f(c.A0, 2)}·${f(p.P, 1)}/6 = <b>${f(v.Qmin, 2)} kN</b>`));
+    o.push(P(`C<sub>max</sub> = 0,35·S·A0/g = 0,35·${f(c.S, 2)}·${f(c.A0, 2)} = ${f(0.35 * c.S * c.A0, 4)} → Q<sub>max</sub> = I·C<sub>max</sub>·P = ${f(c.I, 1)}·${f(0.35 * c.S * c.A0, 4)}·${f(p.P, 1)} = <b>${f(v.Qmax, 2)} kN</b>`));
+    o.push(P(`Q0 = ${f(rs.Q0, 2)} kN → ${v.fMin > 1 ? `Q0 < Q<sub>min</sub> → factor = Q<sub>min</sub>/Q0 = ${f(v.Qmin, 2)}/${f(rs.Q0, 2)} = <b>${f(v.fMin, 4)}</b> (se escalan desplazamientos y fuerzas)` : v.fMax < 1 ? `Q0 > Q<sub>max</sub> → las fuerzas se pueden reducir por Q<sub>max</sub>/Q0 = ${f(v.fMax, 4)} (no los desplazamientos)` : `Q<sub>min</sub> ≤ Q0 ≤ Q<sub>max</sub> → <b>no se escala</b>`}`));
+    o.push(`<h4>Deformación de entrepiso</h4>`);
+    const ip = v.pisoCritico - 1;
+    o.push(P(`Piso crítico ${v.pisoCritico}: Δ/h = ${f(rs.driftRel[ip], 6)}·${f(v.fMin, 4)} = <b>${f(v.driftDiseno[ip], 6)}</b> ${v.driftDiseno[ip] <= v.limite + 1e-12 ? "≤" : ">"} ${f(v.limite, 4)} → <b>${v.cumpleDeriva ? "CUMPLE" : "NO CUMPLE"}</b>`));
+    if (v.deltaU !== null) {
+      o.push(`<h4>Desplazamiento de diseño del techo</h4>`);
+      const Sde = NORMAS[nr.id].SdeElastico(v.Tag, c);
+      o.push(P(`T<sub>ag</sub> = ${f(d.factorTag, 2)}·T* = ${f(d.factorTag, 2)}·${f(r.mod.Tast, 4)} = ${f(v.Tag, 4)} s → S<sub>de</sub>(T<sub>ag</sub>) = ${f(Sde * 100, 3)} cm`));
+      o.push(P(`δu = 1,3·${conS ? "I·" : ""}S<sub>de</sub>(T<sub>ag</sub>) = 1,3·${conS ? f(c.I, 1) + "·" : ""}${f(Sde * 100, 3)} = <b>${f(v.deltaU * 100, 3)} cm</b> (δu/H = ${f(v.deltaU / p.H[N - 1], 5)})`));
     }
-    return li.join("").replace(/·/g, " · ");
+    return fin(o.join(""));
+  }
+
+  // Caja desplegable "Cálculo paso a paso" con selectores
+  function cajaPasos(r, sel, fn, titulo = "Cálculo paso a paso") {
+    const N = r.datos.N, ids = [...Array(N).keys()].map(x => x + 1);
+    const ctrls = [];
+    if (sel.includes("piso")) ctrls.push(["Piso", h("select", {}, ids.map(i => h("option", { value: i }, "Piso " + i)))]);
+    if (sel.includes("modo")) ctrls.push(["Modo", h("select", {}, ids.map(n => h("option", { value: n }, "Modo " + n)))]);
+    if (sel.includes("norma")) ctrls.push(["Norma", h("select", { "data-rol": "norma" }, r.normas.map((nr, k) => h("option", { value: k }, nr.nombre)))]);
+    const salida = h("div", { class: "memoria" });
+    const upd = () => salida.innerHTML = fn(...ctrls.map(([, s2]) => +s2.value));
+    ctrls.forEach(([, s2]) => s2.addEventListener("change", upd));
+    upd();
+    return h("details", { class: "pasos", open: "" },
+      h("summary", {}, "🧮 " + titulo),
+      ctrls.length ? h("div", { class: "pasos-ctrl" }, ctrls.map(([t, s2]) => h("label", {}, t + " ", s2))) : null,
+      salida);
+  }
+
+  function memoria(r, n, i, k) {
+    return memA(r, i) + memB(r, n) + memC(r, n, k) + memD(r, i, n, k) + memE(r, k);
   }
 
   /* ---------------- navegación lateral ---------------- */
@@ -416,6 +512,8 @@
     const activar = id => {
       barra.querySelectorAll("button").forEach(b => b.classList.toggle("activo", b.dataset.id === id));
       cajas.forEach(c => c.hidden = !(id === "todas" || c.dataset.norma === id));
+      const k = r.normas.findIndex(nr => nr.id === id), sn = sec.querySelector('.pasos select[data-rol="norma"]');
+      if (k >= 0 && sn && +sn.value !== k) { sn.value = k; sn.dispatchEvent(new Event("change")); }
     };
     [["todas", "Todas"], ...r.normas.map(nr => [nr.id, nr.nombre])].forEach(([id, txt]) =>
       barra.append(h("button", { type: "button", "data-id": id, onclick: () => activar(id) }, txt)));

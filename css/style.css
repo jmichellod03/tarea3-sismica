@@ -235,3 +235,12 @@ aside#estructura {
   #estDibujo svg { max-height: 420px; }
 }
 @media print { aside#estructura { display: none; } }
+
+/* ---------- Cálculo paso a paso ---------- */
+details.pasos { background: #f7fafd; border: 1px solid #cfe0f1; border-left: 4px solid var(--azul); border-radius: 10px; padding: 10px 16px; margin: 0 0 16px; }
+details.pasos summary { cursor: pointer; font-weight: 700; color: var(--azul-osc); }
+.pasos-ctrl { display: flex; flex-wrap: wrap; gap: 14px; margin: 10px 0 2px; font-size: .88rem; font-weight: 600; }
+.pasos-ctrl select { margin-left: 4px; padding: 5px 8px; }
+details.pasos .memoria { border-left: none; padding-left: 0; }
+details.pasos .memoria h4 { font-size: .9rem; margin-top: 12px; }
+@media print { details.pasos { break-inside: avoid; } }
