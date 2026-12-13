@@ -246,6 +246,7 @@
         [x => f(x, 0), x => f(x, 6), x => f(x, 4), x => f(x, 6), x => f(x, 4), null],
         { claseFila: r2 => r2[5] === "cumple" ? "" : "falla" }));
       caja.append(h("p", { class: "nota" }, "Desplazamiento usado: " + v.textoDeriva));
+      if ((v.avisos || []).length) caja.append(h("div", { class: "alerta" }, h("ul", {}, v.avisos.map(a => h("li", { html: String(a) })))));
       if (v.deltaU !== null) caja.append(h("p", { html: `Desplazamiento de diseño del techo: T<sub>ag</sub> = ${f(d.factorTag, 2)}·T* = ${f(v.Tag, 4)} s → <b>δu = ${f(v.deltaU * 100, 3)} cm</b> (δu/H = ${f(v.deltaU / p.H[N - 1], 5)}).` }));
       const cumpleTodo = v.cumpleDeriva;
       caja.append(h("div", { class: cumpleTodo ? "veredicto ok" : "veredicto mal" },
@@ -426,6 +427,8 @@
   function resumen(r) {
     const d = r.datos, p = r.prop, mo = r.mod, N = d.N;
     const sec = h("section", { id: "resumen", class: "card panel" }, h("h2", {}, "Resumen"));
+    const avisos = [...(r.avisos || []), ...r.normas.flatMap(nr => (nr.verif.avisos || []).map(a => `${nr.nombre}: ${a}`))];
+    if (avisos.length) sec.append(h("div", { class: "alerta" }, h("b", {}, "Avisos"), h("ul", {}, avisos.map(a => h("li", { html: String(a) })))));
     sec.append(h("div", { class: "kpis" },
       kpi("Pisos", N, ""), kpi("Altura total", f(p.H[N - 1], 2), "m"), kpi("Peso sísmico P", f(p.P, 0), "kN"),
       kpi("T₁", f(mo.T[0], 3), "s"), kpi("T*", f(mo.Tast, 3), "s"),
