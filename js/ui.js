@@ -43,7 +43,8 @@
       suelo: $("#suelo").value, zona: Number($("#zona").value), categoria: $("#categoria").value,
       normas: [...document.querySelectorAll("input[name=norma]:checked")].map(x => x.value),
       nModos: nm === "" ? N : Number(nm),
-      factorTag: leerNumero($("#factorTag").value || "1.5")
+      factorTag: leerNumero($("#factorTag").value || "1.5"),
+      metDeriva: $("#metDeriva").value, metSd: $("#metSd").value
     };
   }
 
@@ -156,7 +157,14 @@
       [x => f(x, 0), x => f(x, 3), x => f(x, 3), x => f(x, 4), x => f(x, 4), x => f(x, 3), x => f(x, 2), x => f(x, 2)],
       { claseFila: (row, i) => i === mo.nMax ? "destacada" : "" }));
     sb.append(h("p", { html: `<b>T* = ${f(mo.Tast, 4)} s</b> (modo ${mo.nMax + 1}, el de mayor masa traslacional equivalente).` }));
-    sb.append(matriz("Matriz modal normalizada (Φᵀ M Φ = I); columna n = φ<sub>n</sub>, fila i = piso i", mo.Phi, 5, "Φ", "1/√t"));
+    sb.append(h("p", { html: `Ecuación característica: det(K − λM) = ${textoPolinomio(mo.polinomio)}, con λ = ω² [rad²/s²], K en kN/m y M en t.` }));
+    sb.append(tabla("Método de clases: φ con φ<sub>1n</sub> = 1, masa y rigidez modal",
+      ["Modo", "M̄<sub>n</sub> = φᵀMφ [t]", "K̄<sub>n</sub> = φᵀKφ [kN/m]", "K̄<sub>n</sub>/M̄<sub>n</sub> = ω<sub>n</sub>² [rad²/s²]"],
+      pisos.map(n => [n, mo.Mbar[n - 1], mo.Kbar[n - 1], mo.Kbar[n - 1] / mo.Mbar[n - 1]]),
+      [x => f(x, 0), x => f(x, 4), x => f(x, 1), x => f(x, 3)]));
+    sb.append(h("div", { class: "fila-mat" },
+      matriz("Formas modales con φ<sub>1n</sub> = 1; columna n = modo n, fila i = piso i", mo.PhiUno, 5, "φ", "–"),
+      matriz("Matriz modal normalizada φ̄ = φ/√M̄ (Φᵀ M Φ = I)", mo.Phi, 5, "Φ̄", "1/√t")));
     // Comprobaciones internas
     const ck = mo.checks;
     sb.append(h("h3", {}, "Comprobaciones internas"));
@@ -204,7 +212,8 @@
         }), [x => f(x, 0), x => f(x, 4), x => f(x, 4), x => f(x, 4), x => f(x, 4), x => f(x, 4), x => f(x, 4), x => f(x, 4)]));
       sc.append(caja);
     });
-    sc.append(h("p", { class: "nota", html: "Sd de diseño: NCh433 Of.96 usa S<sub>d</sub> = (T<sub>n</sub>/2π)²·S<sub>a</sub>·g; D.S. 117 y NCh433:2026 usan S<sub>de</sub> evaluado con R*, es decir S<sub>d</sub> = S<sub>de</sub>·I/R*. Las fuerzas se calculan siempre con S<sub>a</sub> de diseño." }));
+    if (d.metSd === "clases") sc.append(h("p", { class: "nota", html: "Sd de diseño: se usa S<sub>d</sub> = S<sub>a</sub>·g/ω<sub>n</sub>² en las tres normas (opción «como en clases»). En Of.96 y D.S. 117 da lo mismo que su definición; en NCh433:2026 cambia porque la norma define S<sub>de</sub> con C<sub>d</sub>* en vez de S." }));
+    else sc.append(h("p", { class: "nota", html: "Sd de diseño: NCh433 Of.96 usa S<sub>d</sub> = (T<sub>n</sub>/2π)²·S<sub>a</sub>·g; D.S. 117 y NCh433:2026 usan S<sub>de</sub> evaluado con R*, es decir S<sub>d</sub> = S<sub>de</sub>·I/R*. Las fuerzas se calculan siempre con S<sub>a</sub> de diseño." }));
     cont.append(sc);
 
     /* d) Respuesta combinada SRSS */
@@ -214,9 +223,13 @@
       const caja = h("div", { "data-norma": nr.id }, h("h3", {}, nr.nombre));
       sd.append(caja);
       caja.append(tabla(`${nr.nombre}: respuesta por piso (SRSS, ${nr.nModos} modos, sin escalar)`,
-        ["Piso", "Desplazamiento u<sub>i</sub> [cm]", "Deriva Δ<sub>i</sub> [cm]", "Δ<sub>i</sub>/h<sub>i</sub> [–]", "Fuerza lateral F<sub>i</sub> [kN]", "Corte V<sub>i</sub> [kN]"],
-        pisos.map(i => [i, rs.u[i - 1] * 100, rs.drift[i - 1] * 100, rs.driftRel[i - 1], rs.F[i - 1], rs.V[i - 1]]),
-        [x => f(x, 0), x => f(x, 4), x => f(x, 4), x => f(x, 6), x => f(x, 2), x => f(x, 2)]));
+        ["Piso", "Desplazamiento u<sub>i</sub> [cm]", "Deriva Δ<sub>i</sub> [cm]", "Δ<sub>i</sub>/h<sub>i</sub> [–]", (d.metDeriva === "modal" ? "Δ<sub>i</sub>/h<sub>i</sub> con u<sub>i</sub> − u<sub>i−1</sub>" : "Δ<sub>i</sub>/h<sub>i</sub> con SRSS modal") + " (referencia)", "Fuerza lateral F<sub>i</sub> [kN]", "Corte V<sub>i</sub> [kN]"],
+        pisos.map(i => [i, rs.u[i - 1] * 100, rs.drift[i - 1] * 100, rs.driftRel[i - 1], (d.metDeriva === "modal" ? rs.driftResta : rs.driftModal)[i - 1] / d.h[i - 1], rs.F[i - 1], rs.V[i - 1]]),
+        [x => f(x, 0), x => f(x, 4), x => f(x, 4), x => f(x, 6), x => f(x, 6), x => f(x, 2), x => f(x, 2)]));
+      caja.append(tabla(`${nr.nombre}: corte basal por modo (como en clases)`,
+        ["Modo", "M*<sub>n</sub> [t]", "S<sub>a,n</sub> [g]", "Q<sub>n</sub> = M*<sub>n</sub>·S<sub>a,n</sub>·g [kN]", "Momento volcante M0<sub>n</sub> [kN·m]"],
+        rs.porModo.Q.map((q, j) => [j + 1, mo.Mstar[j], nr.modos[j].Sa, q, rs.porModo.M0[j]]),
+        [x => f(x, 0), x => f(x, 3), x => f(x, 5), x => f(x, 2), x => f(x, 1)]));
       caja.append(tabla(`${nr.nombre}: resultados globales`, ["Resultado", "SRSS", "ABSSUM (referencia)", "Unidad"], [
         ["Corte basal Q0", rs.Q0, rs.Q0abs, "kN"],
         ["Q0/P", rs.Q0 / p.P, rs.Q0abs / p.P, "–"],
@@ -224,7 +237,10 @@
         ["Desplazamiento del techo", rs.techo * 100, rs.techoAbs * 100, "cm"]
       ], [null, x => f(x, 4), x => f(x, 4), null]));
     });
-    sd.append(h("p", { class: "nota" }, "La deriva de cada piso se combina por SRSS de las derivas modales (no como diferencia de desplazamientos SRSS). F_i y V_i se combinan independientemente, por eso V_i ≠ ΣF."));
+    sd.append(h("p", { class: "nota" }, (d.metDeriva === "modal"
+      ? "La deriva de cada piso se combina por SRSS de las derivas de cada modo."
+      : "La deriva de cada piso es Δi = ui − ui−1 con los desplazamientos SRSS, como en clases (la otra forma se muestra como referencia).")
+      + " F_i y V_i se combinan independientemente, por eso V_i ≠ ΣF. Q0 = √(ΣQn²) con Qn = M*n·Sa,n."));
     cont.append(sd);
 
     /* e) Verificaciones */
@@ -348,6 +364,17 @@
   const fin = html => html.replace(/·/g, " · ");
   const sq = (x, d) => (x < 0 ? `(${f(x, d)})` : f(x, d)) + "²";
 
+  // det(K − λM) como texto: c_N·λ^N + … + c_0
+  function textoPolinomio(c) {
+    const pot = k => k === 0 ? "" : k === 1 ? "·λ" : `·λ<sup>${k}</sup>`;
+    let s = "";
+    for (let k = c.length - 1; k >= 0; k--) {
+      const v = c[k], txt = fe(Math.abs(v), 4) + pot(k);
+      s += k === c.length - 1 ? (v < 0 ? "−" : "") + txt : (v < 0 ? " − " : " + ") + txt;
+    }
+    return s + " = 0";
+  }
+
   /* Constructor de pasos: cada fila = concepto · fórmula · reemplazo · resultado · referencia */
   function Pasos() {
     const out = []; let nPaso = 0;
@@ -394,15 +421,21 @@
   function memB(r, n) {
     const d = r.datos, p = r.prop, mo = r.mod, j = n - 1, X = Pasos();
     const phi = mo.Phi.map(row => row[j]);
+    X.sec("Ecuación característica");
+    X.p("det(K − λM) = 0, con λ = ω²", textoPolinomio(mo.polinomio), "", `${d.N} raíces λ`, "Notación de clases");
     X.sec(`Frecuencia y período del modo ${n}`);
-    X.p(`ω<sub>${n}</sub>²`, "det(K − ω²M) = 0", "valores propios de (K, M)", R(f(mo.w2[j], 3), "rad²/s²"), "Notación de clases");
+    X.p(`λ<sub>${n}</sub> = ω<sub>${n}</sub>²`, `raíz ${n} de det(K − λM) = 0`, "", R(f(mo.w2[j], 3), "rad²/s²"), "Notación de clases");
     X.p(`ω<sub>${n}</sub>`, `ω<sub>${n}</sub> = √ω<sub>${n}</sub>²`, `√${f(mo.w2[j], 3)}`, R(f(mo.w[j], 4), "rad/s"), "");
     X.p(`f<sub>${n}</sub>`, `f = ω/2π`, `${f(mo.w[j], 4)}/2π`, R(f(mo.f[j], 4), "Hz"), "");
     X.p(`T<sub>${n}</sub>`, `T = 2π/ω`, `2π/${f(mo.w[j], 4)}`, R(f(mo.T[j], 4), "s"), "");
-    X.sec("Forma modal normalizada");
+    X.sec("Forma modal (método de clases)");
+    const phU = mo.PhiUno.map(row => row[j]);
     const nrm = d.m.reduce((a, mm, q) => a + mm * phi[q] * phi[q], 0);
-    X.p(`φ<sub>${n}</sub>`, "(K − ω²M)·φ = 0", "", `[${phi.map(x => f(x, 5)).join("; ")}]ᵀ`, "Notación de clases");
-    X.p("Normalización", `φᵀMφ = Σm<sub>i</sub>φ<sub>i</sub>²`, d.m.map((mm, q) => `${f(mm, 1)}·${sq(phi[q], 4)}`).join(" + "), R(f(nrm, 6)) + " ✔", "ΦᵀMΦ = I");
+    X.p(`φ<sub>${n}</sub> con φ<sub>1${n}</sub> = 1`, `(K − λ<sub>${n}</sub>M)·φ<sub>${n}</sub> = 0`, "se fija φ<sub>1</sub> = 1 y se resuelven las filas restantes", `[${phU.map(x => f(x, 5)).join("; ")}]ᵀ`, "Notación de clases");
+    X.p(`Masa modal M̄<sub>${n}</sub>`, `M̄ = φᵀMφ = Σm<sub>i</sub>φ<sub>i</sub>²`, d.m.map((mm, q) => `${f(mm, 1)}·${sq(phU[q], 4)}`).join(" + "), R(f(mo.Mbar[j], 4), "t"), "Notación de clases");
+    X.p(`Rigidez modal K̄<sub>${n}</sub>`, "K̄ = φᵀKφ", "", R(f(mo.Kbar[j], 1), "kN/m") + ` (K̄/M̄ = ${f(mo.Kbar[j] / mo.Mbar[j], 3)} = ω²)`, "Notación de clases");
+    X.p(`φ̄<sub>${n}</sub> normalizado`, "φ̄ = φ/√M̄", `φ/√${f(mo.Mbar[j], 4)}`, `[${phi.map(x => f(x, 5)).join("; ")}]ᵀ`, "Notación de clases");
+    X.p("Comprobación", `φ̄ᵀMφ̄ = Σm<sub>i</sub>φ̄<sub>i</sub>²`, d.m.map((mm, q) => `${f(mm, 1)}·${sq(phi[q], 4)}`).join(" + "), R(f(nrm, 6)), "ΦᵀMΦ = I");
     X.sec("Participación modal");
     X.p(`Γ<sub>${n}</sub>`, `Γ = φᵀ·M·1 = Σm<sub>i</sub>φ<sub>i</sub>`, d.m.map((mm, q) => `${f(mm, 2)}·${f(phi[q], 5)}`).join(" + "), R(f(mo.Gamma[j], 5)), "Notación de clases");
     X.p(`M*<sub>${n}</sub>`, "M* = Γ²", sq(mo.Gamma[j], 5), R(f(mo.Mstar[j], 4), "t"), "Notación de clases");
@@ -463,11 +496,15 @@
     X.p(`Corte V<sub>${i},${n}</sub>`, `Σ<sub>j=${i}…${N}</sub> F<sub>j,${n}</sub>`, pm.F[j].slice(ii).map(x => f(x, 2)).join(" + "), R(f(pm.V[j][ii], 3), "kN"), "");
     X.sec(`Combinación SRSS en el piso ${i} (${nr.nModos} modos)`);
     X.p(`u<sub>${i}</sub>`, "√(Σ u<sub>n</sub>²)", `√(${pm.u.map(x => sq(x[ii] * 100, 4)).join(" + ")})`, R(f(nr.res.u[ii] * 100, 4), "cm"), "SRSS (enunciado 1.3 d)");
-    X.p(`Δ<sub>${i}</sub>`, "√(Σ Δ<sub>n</sub>²)", `√(${pm.drift.map(x => sq(x[ii] * 100, 4)).join(" + ")})`, R(f(nr.res.drift[ii] * 100, 4), "cm"), "SRSS");
+    if (d.metDeriva === "modal")
+      X.p(`Δ<sub>${i}</sub>`, "√(Σ Δ<sub>n</sub>²)", `√(${pm.drift.map(x => sq(x[ii] * 100, 4)).join(" + ")})`, R(f(nr.res.drift[ii] * 100, 4), "cm"), "SRSS de las derivas modales");
+    else
+      X.p(`Δ<sub>${i}</sub>`, `u<sub>${i}</sub> − u<sub>${i - 1}</sub> (u SRSS)`, `${f(nr.res.u[ii] * 100, 4)} − ${f(ii > 0 ? nr.res.u[ii - 1] * 100 : 0, 4)}`, R(f(nr.res.drift[ii] * 100, 4), "cm"), "Como en clases");
     X.p(`Δ<sub>${i}</sub>/h<sub>${i}</sub>`, "Δ/h", `${f(nr.res.drift[ii] * 100, 4)}/${f(d.h[ii] * 100, 1)}`, R(f(nr.res.driftRel[ii], 6)), "");
     X.p(`V<sub>${i}</sub>`, "√(Σ V<sub>n</sub>²)", `√(${pm.V.map(x => sq(x[ii], 2)).join(" + ")})`, R(f(nr.res.V[ii], 3), "kN"), "SRSS");
     X.sec("Resultados globales");
-    X.p("Corte basal Q0", "√(Σ V<sub>1,n</sub>²)", `√(${pm.V.map(x => sq(x[0], 2)).join(" + ")})`, R(f(nr.res.Q0, 2), "kN"), "SRSS");
+    X.p(`Corte basal del modo ${n}`, "Q<sub>n</sub> = M*<sub>n</sub>·S<sub>a,n</sub>·g", `${f(mo.Mstar[j], 3)}·${f(m.Sa, 5)}·9,81`, R(f(pm.Q[j], 2), "kN") + " (= ΣF<sub>n</sub>)", "Notación de clases");
+    X.p("Corte basal Q0", "√(Σ Q<sub>n</sub>²)", `√(${pm.V.map(x => sq(x[0], 2)).join(" + ")})`, R(f(nr.res.Q0, 2), "kN"), "SRSS");
     X.p("Q0 (ABSSUM, referencia)", "Σ|V<sub>1,n</sub>|", pm.V.map(x => f(Math.abs(x[0]), 2)).join(" + "), R(f(nr.res.Q0abs, 2), "kN"), "Enunciado 1.3 d");
     X.p(`Momento volcante modo ${n}`, "M0 = Σ F<sub>i</sub>·H<sub>i</sub>", pm.F[j].map((x, q) => `${f(x, 2)}·${f(r.prop.H[q], 2)}`).join(" + "), R(f(pm.M0[j], 1), "kN·m"), "");
     X.p("Momento volcante M0", "√(Σ M0<sub>n</sub>²)", `√(${pm.M0.map(x => sq(x, 1)).join(" + ")})`, R(f(nr.res.M0, 1), "kN·m"), "SRSS");

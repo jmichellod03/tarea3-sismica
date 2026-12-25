@@ -130,8 +130,8 @@
     // φ = M^-1/2 ψ  -> queda normalizado ΦᵀMΦ = I
     let Phi = zeros(N, N);
     orden.forEach((col, n) => { for (let i = 0; i < N; i++) Phi[i][n] = vectores[i][col] / Math.sqrt(m[i]); });
-    // Convención de signo: desplazamiento del techo positivo
-    for (let n = 0; n < N; n++) if (Phi[N - 1][n] < 0) for (let i = 0; i < N; i++) Phi[i][n] *= -1;
+    // Convención de signo como en clases: φ del piso 1 positivo (φ1n = 1 antes de normalizar)
+    for (let n = 0; n < N; n++) if (Phi[0][n] < 0) for (let i = 0; i < N; i++) Phi[i][n] *= -1;
 
     const w = w2.map(x => Math.sqrt(Math.max(x, 0)));
     const f = w.map(x => x / (2 * Math.PI));
@@ -158,8 +158,34 @@
       errKPhi = Math.max(errKPhi, Math.abs(PKP[i][j] - (i === j ? w2[i] : 0)) / Math.max(...w2));
     }
     const sumMstar = Mstar.reduce((s, x) => s + x, 0);
+
+    // Método de clases: φ con φ1n = 1, masa y rigidez modal (M̄n, K̄n), luego φ̄ = φ/√M̄n
+    const PhiUno = zeros(N, N), Mbar = [], Kbar = [];
+    for (let n = 0; n < N; n++) {
+      for (let i = 0; i < N; i++) PhiUno[i][n] = Phi[i][n] / Phi[0][n];
+      let mb = 0, kb = 0;
+      for (let i = 0; i < N; i++) {
+        mb += m[i] * PhiUno[i][n] ** 2;
+        for (let j = 0; j < N; j++) kb += PhiUno[i][n] * prop.K[i][j] * PhiUno[j][n];
+      }
+      Mbar.push(mb); Kbar.push(kb);
+    }
+    // Ecuación característica det(K − λM) = Σ coef[k]·λ^k (Faddeev–LeVerrier sobre A = M^-1/2 K M^-1/2)
+    const cp = new Array(N + 1).fill(0); cp[N] = 1;
+    let Mk = zeros(N, N);
+    const I = zeros(N, N); for (let i = 0; i < N; i++) I[i][i] = 1;
+    for (let k = 1; k <= N; k++) {
+      const AM = matmul(A, Mk);
+      Mk = AM.map((r, i) => r.map((x, j) => x + cp[N - k + 1] * I[i][j]));
+      const AMk = matmul(A, Mk);
+      let tr = 0; for (let i = 0; i < N; i++) tr += AMk[i][i];
+      cp[N - k] = -tr / k;
+    }
+    const detM = m.reduce((s, x) => s * x, 1) * (N % 2 ? -1 : 1);
+    const polinomio = cp.map(c => c * detM);   // polinomio[k] = coeficiente de λ^k
+
     return {
-      w, w2, f, T, Phi, Gamma, Mstar, pct, pctAcum, nMax, Tast,
+      w, w2, f, T, Phi, Gamma, Mstar, pct, pctAcum, nMax, Tast, PhiUno, Mbar, Kbar, polinomio,
       checks: { PMP, PKP, errMPhi, errKPhi, sumMstar, masaTotal, errMasa: Math.abs(sumMstar - masaTotal) / masaTotal }
     };
   }
@@ -173,7 +199,9 @@
     const modos = [];
     for (let n = 0; n < N; n++) {
       const T = mod.T[n];
-      const Sa = nor.Sa(T, c), Sd = nor.Sd(T, c);
+      const Sa = nor.Sa(T, c);
+      // Sd: "enunciado" usa la definición de cada norma; "clases" usa Sd = Sa/ω² para todas
+      const Sd = d.metSd === "clases" ? Sa * G_ / mod.w2[n] : nor.Sd(T, c);
       modos.push({
         n: n + 1, T, forma: nor.forma(T, c), SaE: nor.SaElastico(T, c), Sa,
         SdeE: nor.SdeElastico(T, c), Sd, Cd: nor.Cd ? nor.Cd(T, c.suelo) : null,
@@ -181,7 +209,7 @@
       });
     }
     // Respuesta modal
-    const u = [], drift = [], F = [], V = [], M0 = [];
+    const u = [], drift = [], F = [], V = [], M0 = [], Q = [];
     for (let n = 0; n < nM; n++) {
       const { Sa, Sd } = modos[n], Gm = mod.Gamma[n];
       const un = [], fn = [];
@@ -189,6 +217,7 @@
         un.push(mod.Phi[i][n] * Gm * Sd);                 // m
         fn.push(d.m[i] * mod.Phi[i][n] * Gm * Sa * G_);   // kN
       }
+      Q.push(mod.Mstar[n] * Sa * G_);                       // Qn = M*n·Sa,n (kN)
       const dn = un.map((x, i) => x - (i > 0 ? un[i - 1] : 0));
       const Vn = fn.map((_, i) => fn.slice(i).reduce((s, x) => s + x, 0));
       const M0n = fn.reduce((s, x, i) => s + x * prop.H[i], 0);
@@ -196,10 +225,14 @@
     }
     const srss = arr => arr[0].map((_, i) => Math.sqrt(arr.reduce((s, r) => s + r[i] * r[i], 0)));
     const abss = arr => arr[0].map((_, i) => arr.reduce((s, r) => s + Math.abs(r[i]), 0));
+    const uS = srss(u);
+    const driftModal = srss(drift);                                   // SRSS de las derivas de cada modo
+    const driftResta = uS.map((x, i) => x - (i > 0 ? uS[i - 1] : 0));   // Δi = ui − ui−1 con u SRSS (clases)
     const res = {
-      u: srss(u), drift: srss(drift), F: srss(F), V: srss(V),
+      u: uS, drift: d.metDeriva === "modal" ? driftModal : driftResta, driftModal, driftResta,
+      F: srss(F), V: srss(V),
       M0: Math.sqrt(M0.reduce((s, x) => s + x * x, 0)),
-      porModo: { u, drift, F, V, M0 }
+      porModo: { u, drift, F, V, M0, Q }
     };
     res.Q0 = res.V[0];
     res.Q0abs = abss(V)[0];

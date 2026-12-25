@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Análisis modal espectral — Tarea 3 Ingeniería Sísmica</title>
-  <link rel="stylesheet" href="css/style.css?v=9">
+  <link rel="stylesheet" href="css/style.css?v=10">
 </head>
 <body>
 <div class="app">
@@ -136,6 +136,18 @@
       <div class="grid">
         <label>Modos a considerar <input id="nModos" type="number" min="1" step="1" placeholder="todos"></label>
         <label><span>Factor T<sub>ag</sub>/T* (para δu)</span> <input id="factorTag" type="text" inputmode="decimal" value="1,5"></label>
+        <label>Deriva de entrepiso
+          <select id="metDeriva">
+            <option value="resta" selected>Δi = ui − ui−1 con u SRSS (como en clases)</option>
+            <option value="modal">SRSS de las derivas de cada modo</option>
+          </select>
+        </label>
+        <label>Sd de diseño
+          <select id="metSd">
+            <option value="enunciado" selected>Según cada norma (enunciado: Sde·I/R*)</option>
+            <option value="clases">Sd = Sa/ω² en todas (como en clases)</option>
+          </select>
+        </label>
       </div>
     </fieldset>
     <div class="acciones">
@@ -168,10 +180,10 @@
 </div>
 </div>
 
-<script src="js/normas.js?v=9"></script>
-<script src="js/calculo.js?v=9"></script>
-<script src="js/graficos.js?v=9"></script>
-<script src="js/estructura.js?v=9"></script>
-<script src="js/ui.js?v=9"></script>
+<script src="js/normas.js?v=10"></script>
+<script src="js/calculo.js?v=10"></script>
+<script src="js/graficos.js?v=10"></script>
+<script src="js/estructura.js?v=10"></script>
+<script src="js/ui.js?v=10"></script>
 </body>
 </html>
