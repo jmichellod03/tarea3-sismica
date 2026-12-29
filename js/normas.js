@@ -16,11 +16,11 @@ const G = 9.81; // m/s²  (gravedad usada para pasar de g a m/s²)
 /* ---------- Hormigón: NCh170:2016 y Ec ---------- */
 const HORMIGON = {
   // Grado G -> f'c [MPa] (resistencia especificada a compresión, probeta cilíndrica)
-  grados: { G05: 5, G10: 10, G15: 15, G17: 17, G20: 20, G25: 25, G30: 30, G35: 35, G40: 40, G45: 45, G50: 50 },
+  grados: { G05: 5, G10: 10, G15: 15, G17: 17, G20: 20, G25: 25, G30: 30, G35: 35, G40: 40, G45: 45, G50: 50, G55: 55, G60: 60 },
   // Ec = 4700 √f'c  [MPa]
   Ec: (fc) => 4700 * Math.sqrt(fc),
   fuentes: [
-    ["f'c por grado", "G05→5, G10→10, G15→15, G17→17, G20→20, … , G50→50 MPa (grado G = f'c en MPa)", "NCh170:2016, Tabla de clasificación por resistencia a compresión (confirmar n° de tabla)", false],
+    ["f'c por grado", "G05→5, G10→10, G15→15, G17→17, G20→20, … , G60→60 MPa (grado G = f'c en MPa a 28 días, probeta cilíndrica)", "NCh170:2016, 4.1, Tabla 1", true],
     ["Ec", "Ec = 4700·√f'c [MPa], hormigón de peso normal", "ACI 318-08 §8.5.1 (adoptado por D.S. N°60 (V. y U.) 2011 y NCh430)", true]
   ]
 };
@@ -249,7 +249,7 @@ NORMAS.n2026.ref = {
   Qmin: "NCh433:2026, 6.3.6.1", Cmax: "NCh433:2026, Tabla 9 (R ≥ 6)", Qmax: "NCh433:2026, 6.3.6.2",
   deriva: "NCh433:2026, 5.9.2 y Tabla 5", deltaU: "NCh433:2026, 5.9.5, ec. (2)"
 };
-HORMIGON.ref = { grado: "NCh170:2016 (grado G = f'c)", Ec: "ACI 318-08 §8.5.1 (D.S. 60)" };
+HORMIGON.ref = { grado: "NCh170:2016, Tabla 1 (4.1)", Ec: "ACI 318-08 §8.5.1 (D.S. 60)" };
 
 const LISTA_NORMAS = ["of96", "ds117", "n2026"];
 
