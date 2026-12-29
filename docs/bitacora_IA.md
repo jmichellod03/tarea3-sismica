@@ -1,6 +1,6 @@
 # Bitácora de uso de IA — Tarea 3
 
-> Plantilla para el anexo del informe. Completen con lo que realmente hicieron y revisaron.
+> Versión antigua. La bitácora actual, con la tabla de la Guía de Trabajo Autónomo, está en `bitacora_IA.tex` (PDF: `bitacora_IA.pdf`).
 
 ## 1. Herramientas y versiones
 | Herramienta | Versión / modelo | Uso |

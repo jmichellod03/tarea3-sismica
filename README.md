@@ -7,7 +7,9 @@ Programa web (HTML + JavaScript, sin instalación) que hace el análisis modal e
 
 ---
 
-## Manual de uso (1 página)
+## Manual de uso
+
+El manual oficial de una página está en [`docs/manual_uso.pdf`](docs/manual_uso.pdf) (fuente LaTeX: `docs/manual_uso.tex`). Resumen:
 
 1. **Ingrese los datos** en la sección *1. Datos de entrada*:
    | Dato | Unidad | Cómo escribirlo |

@@ -1,0 +1,75 @@
+\documentclass[10pt,letterpaper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[spanish,es-nodecimaldot]{babel}
+\usepackage{mathptmx}
+\usepackage[margin=1.4cm,top=1.6cm,bottom=1.5cm]{geometry}
+\usepackage{tabularx,booktabs,array}
+\usepackage{enumitem}
+\usepackage{fancyhdr}
+\usepackage[hidelinks]{hyperref}
+\urlstyle{same}
+\setlist{nosep,leftmargin=*}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{2pt}
+\pagestyle{fancy}\fancyhf{}
+\fancyhead[L]{\small Ingeniería Sísmica (IIO479)}
+\fancyhead[R]{\small Tarea 3 -- Manual de uso del programa}
+\fancyfoot[R]{\small M.\,P.}
+\renewcommand{\headrulewidth}{0.4pt}
+\begin{document}
+\begin{center}
+{\large\bfseries Manual de uso: programa de análisis modal espectral (NCh433 Of.96, D.S. N°117 y NCh433:2026)}
+\end{center}
+
+\textbf{1. Cómo abrir el programa.} En línea: \url{https://jmichellod03.github.io/tarea3-sismica/}. Sin internet: descargar el código
+(\url{https://github.com/jmichellod03/tarea3-sismica}, \emph{Code $\to$ Download ZIP}), descomprimir y abrir \texttt{index.html} con doble clic
+en Chrome, Edge o Firefox. No requiere instalación ni conocer JavaScript.
+
+\textbf{2. Datos de entrada} (sección \emph{Datos del edificio}; unidades de trabajo kN, m y t):
+
+\begin{tabularx}{\textwidth}{@{}l l X@{}}
+\toprule
+Dato & Unidad & Cómo ingresarlo \\
+\midrule
+Número de pisos $N$ & -- & Entero $\ge 1$ (la tabla por piso se ajusta sola). \\
+Grado del hormigón $G$ & -- & Lista G05 a G60 (NCh170:2016, Tabla 1), u \emph{Otro} para escribir $f'_c$ en MPa. \\
+Lado de columna $a$ & cm & Igual en todo el edificio (opción rectangular $b\times d$, con $d$ en la dirección del sismo). \\
+Factor de inercia $\beta$ & -- & 1,0 por defecto (sección bruta). \\
+Alturas $h_i$, columnas $n_i$, masas $m_i$ & m, --, t & Tabla editable (piso 1 abajo). \emph{Rellenar todos} copia un valor; \emph{Pegar vectores} acepta \texttt{3,5 3 3} o \texttt{3*10}. \\
+Suelo, zona, categoría & -- & Caso a--d, zona 1--3, categoría I--IV. \\
+Normas y opciones & -- & Una, varias o las tres normas; modos a considerar (vacío = $N$); $T_{ag}/T^*$ (1,5). \\
+\bottomrule
+\end{tabularx}
+
+\textbf{3. Ejecutar.} Presionar \textbf{Calcular}. Los botones \emph{Cargar ejemplo} rellenan casos de prueba (2, 1, 10 pisos, irregular y escalonado).
+
+\textbf{4. Leer los resultados.} Se navega con la barra lateral, una sección a la vez; en c), d) y e) hay una pestaña por norma.
+\begin{itemize}
+\item \emph{Resumen}: períodos, $Q_0$, techo, deriva máxima y \textbf{CUMPLE / NO CUMPLE} por norma.
+\item a) Modelo: $f'_c$, $E_c$, $I$, $k_i$, $\mathbf M$, $\mathbf K$, masa total y $P$. \quad b) Modal: $\omega_n$, $f_n$, $T_n$, $\Phi$, $\Gamma_n$, $M^*_n$ y \% acumulado, $T^*$, comprobaciones internas.
+\item c) Espectro: $A_0$, suelo, $I$, $R$, $R_0$, $R^*$, forma espectral, $S_a$ y $S_d$ por modo. \quad d) Respuesta SRSS (y ABSSUM de referencia): $u$, $\Delta$, $\Delta/h$, $F$, $V$, $Q_0$, $Q_0/P$, $M_0$.
+\item e) Verificaciones: $Q_{\min}$ y $Q_{\max}$ con su cláusula y factor de escala; deriva contra el límite de cada norma. \quad f) Gráficos.
+\item \emph{Cálculo paso a paso} (caja al inicio de a) a e)): fórmulas con valores reemplazados y la tabla, ecuación o cláusula de origen. \emph{Trazabilidad normativa}: fuente de cada parámetro.
+\item Panel derecho: dibujo del marco y, después de calcular, la forma modal o la deformada SRSS de cada norma.
+\end{itemize}
+
+\textbf{5. Exportar.} Cada tabla tiene un botón \textbf{CSV}; \emph{Exportar todo (CSV)} descarga todas las tablas en un archivo (separador ``;'' y coma decimal, abre directo en Excel; unidades en los encabezados). \emph{Imprimir / PDF} guarda la página.
+
+\textbf{6. Mensajes de error y avisos.} Los \textbf{errores} (recuadro rojo) impiden calcular y dicen qué corregir; los \textbf{avisos} (amarillo) no lo impiden.
+
+\begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}p{0.42\textwidth} X@{}}
+\toprule
+Mensaje & Significado y solución \\
+\midrule
+``$h$: tiene 3 valor(es) pero $N = 4$'' & El vector no tiene $N$ valores: completar o borrar filas. \\
+``\ldots{} debe ser positivo'' / ``no es un número'' & Hay un valor negativo, cero, vacío o con letras en ese piso. \\
+``El grado de hormigón \ldots{} no existe en NCh170:2016'' & Elegir un grado de la lista u \emph{Otro} con $f'_c$ en MPa. \\
+``\ldots{} fuera de rango (15--300 cm)'' & Probable error de unidades: $a$ va en cm y $f'_c$ en MPa. \\
+``Los modos considerados suman \ldots{} ($<$ 90 \%)'' & Aviso: aumentar los modos a considerar. \\
+``$Q_0 < Q_{\min}$ $\to$ escalar por \ldots'' & Las fuerzas y desplazamientos se multiplican por ese factor antes de verificar la deriva. \\
+\bottomrule
+\end{tabularx}
+
+\textbf{7. Ejemplo breve.} \emph{Cargar ejemplo: 2 pisos} ($N=2$, G25, $a=50$ cm, $h=3$ m, $n=4$, $m=50$ t por piso), con suelo caso c, zona 3, categoría II y las tres normas $\to$ \textbf{Calcular}. Resultado: $E_c = 23\,500$ MPa, $k_i = 217\,593$ kN/m, $T_1 = 0{,}1541$ s y $T_2 = 0{,}0589$ s (el programa muestra que coinciden con $0{,}618\sqrt{k/m}$ y $1{,}618\sqrt{k/m}$). $Q_0$ = 259,9 kN (Of.96), 244,6 kN (D.S. 117) y 189,6 kN (NCh433:2026), todos mayores que $Q_{\max}$, por lo que el programa indica que las fuerzas se pueden reducir. La deriva máxima es 0,00040 $\le$ 0,002: \textbf{CUMPLE} en las tres normas.
+\end{document}

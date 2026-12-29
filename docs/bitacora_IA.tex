@@ -1,0 +1,73 @@
+\documentclass[12pt,letterpaper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[spanish,es-nodecimaldot,es-tabla]{babel}
+\usepackage{mathptmx}
+\usepackage[margin=2.2cm]{geometry}
+\usepackage{tabularx,booktabs,array,longtable}
+\usepackage{enumitem}
+\usepackage{fancyhdr}
+\usepackage[hidelinks]{hyperref}
+\urlstyle{same}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{6pt}
+\pagestyle{fancy}\fancyhf{}
+\fancyhead[L]{\small Ingeniería Sísmica}
+\fancyhead[R]{\small Tarea 3}
+\fancyfoot[C]{\small\thepage}
+\fancyfoot[R]{\small M.\,P.}
+\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
+\newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
+\begin{document}
+\section*{Anexo A: Bitácora de uso de IA}
+
+\subsection*{A.1 Herramienta y versión}
+\begin{tabularx}{\textwidth}{@{}L{4.2cm} L{3.6cm} Y@{}}
+\toprule
+Herramienta & Versión / modelo & Uso \\
+\midrule
+Claude (Anthropic), en un proyecto de claude.ai con Claude Code en la nube & Claude Opus 5.5 (diciembre de 2026) & Programa HTML/JavaScript, lectura de las normas en PDF, búsqueda de parámetros normativos, pruebas automáticas, manual y esta bitácora. \\
+GitHub y GitHub Pages & -- & Repositorio compartido del grupo (\url{https://github.com/jmichellod03/tarea3-sismica}) y publicación de la página. \\
+\bottomrule
+\end{tabularx}
+
+\subsection*{A.2 Instrucciones principales (prompts)}
+\begin{enumerate}[label=P\arabic*., leftmargin=*]
+\item ``necesito que me ayudes a hacer el programa, necesito que sea una pagina web pero utilicemos un repositorio en github para que un amigo pueda ver el codigo y lo pueda editar tambien'' (con el enunciado de la Tarea 3 en PDF).
+\item ``usa las normas que tengo en mi pc'' (con los PDF de NCh433 Of.96 Mod.2009 y NCh433:2026; el D.S. N°117 se leyó en Ley Chile y ACI 318-08 desde el computador).
+\item ``pon algunas secciones barra lateral que sea mas ordenado y facil de seguir'' y ``la forma de ingresar los valores no me gusta se ve desordenado, lo mismo con los vectores y las matrices''.
+\item ``que se puedan poner otros grados de hormigon, una columna de distinta base por ancho'' y ``que a la derecha se vea la estructura que se esta analizando''.
+\item ``se pueden ir viendo los calculos que se van haciendo en cada parte?'' y ``que muestre en numero de tabla en la que se saco el valor de la norma y lo mismo con las ecuaciones o las secciones''.
+\item ``para hacer estructuras irregulares, por ejemplo que en primer piso salen 4 columnas pero despues en el segundo es menos ancha 3 columnas despues 2''.
+\item ``necesito que mejoremos la pagina y que me cuentes cosas que la pagina haga distinto en relacion a lo que habiamos hecho en el programa para la texas y los apuntes del curso''.
+\item ``en la carpeta de tarea3 esta la rubrica de la revision, podrias revisarla?'' (con la NCh170:2016 para verificar los grados de hormigón).
+\end{enumerate}
+
+\subsection*{A.3 Uso de la IA en cada etapa}
+\begin{tabularx}{\textwidth}{@{}L{3.6cm} Y@{}}
+\toprule
+Etapa & Cómo se usó la IA y qué revisó el grupo \\
+\midrule
+Modelo y análisis modal & La IA programó $k_i$, $\mathbf M$, $\mathbf K$ y el problema de valores propios (método de Jacobi). El grupo lo comparó con el caso analítico de 2 pisos y con las comprobaciones internas $\Phi^T\mathbf M\Phi=\mathbf I$, $\Phi^T\mathbf K\Phi=\Omega^2$ y $\sum M^*_n=\sum m_i$. \\
+Parámetros normativos & La IA extrajo los parámetros de los PDF de las normas y de Ley Chile; el grupo los contrastó con la tabla de trazabilidad (norma, tabla o artículo de cada valor). \\
+Respuesta y verificaciones & La IA programó SRSS, ABSSUM, $Q_{\min}$, $Q_{\max}$ y deriva; el grupo comparó con el método de clases y con la calculadora TI-Nspire. \\
+Interfaz, manual y bitácora & Diseño de la página, validación de datos, cálculo paso a paso, manual de una página y esta bitácora. \\
+Revisión independiente & Una segunda sesión de IA reimplementó los cálculos en Python (300 casos aleatorios) y comparó con el programa; detectó el error 5. \\
+\bottomrule
+\end{tabularx}
+
+\subsection*{A.4 Errores o invenciones de la IA detectados}
+\begin{longtable}{@{}L{0.6cm} L{3.9cm} L{3.6cm} L{3.4cm} L{3.0cm}@{}}
+\toprule
+N° & Error o invención de la IA & Cómo se detectó & Cómo se corrigió & Respaldo (norma, artículo o cálculo) \\
+\midrule
+\endhead
+1 & Para NCh433:2026 calculó el desplazamiento de diseño del techo como $\delta_u = 1{,}3\,S_{de}(T_{ag})$, copiado del D.S. N°61, sin el factor $I$. & Al leer la NCh433:2026 en PDF, la ecuación incluye el coeficiente de importancia. & Se usó $\delta_u = 1{,}3\,I\,S_{de}(T_{ag})$. & NCh433:2026, 5.9.5, ec. (2). \\
+2 & Supuso que el D.S. N°117 usa el mismo espectro $\alpha(T)$ de la NCh433 cambiando solo los parámetros de suelo. & El texto del decreto en Ley Chile define otro espectro, por tramos ($T_b$, $T_c$, $T_d$, $\alpha_{AA}$, $\alpha_{VV}$, $\alpha_{DD}$, $Z$, $p$). & Se programó el espectro del art. 13 con la tabla del art. 14 y $S_a = S_{ae}/(R^*/I)$. & D.S. N°117, arts. 12, 13 y 14. \\
+3 & Citó ecuaciones de la NCh433 Of.96 con una numeración inexistente (``ec. 6-8, 6-9, 6-10''). & Revisando el PDF de la norma, las ecuaciones están numeradas (8), (9) y (10). & Se corrigieron las citas en el programa y en la trazabilidad. & NCh433 Of.96 Mod.2009, 6.3.5. \\
+4 & Mezcla de versiones de la norma: el programa auxiliar para la calculadora, hecho con IA, rotulaba ``NCh433 Of.96'' una opción que usaba el factor $S$ y los suelos A--E del D.S. N°61 ($T_0 = 0{,}40$ s para suelo C). & Al comparar con la página y con la Of.96: $S_a = I A_0\alpha/R^*$ sin $S$ y suelo III con $T_0 = 0{,}75$ s. Para el ejercicio de 3 pisos, $Q_0$ cambia de unos 212 kN a 401 kN. & La página usa la Of.96 tal como está escrita y la equivalencia de suelos del enunciado (casos a--d). & NCh433 Of.96 Mod.2009, 6.3.5.1, ec. (8) y Tabla 6.3; enunciado, 1.2. \\
+5 & Extrapoló $C_d^*$ de la Tabla 10 de NCh433:2026 para períodos mayores que 5 s, donde las parábolas de la tabla divergen. & Revisión independiente en Python con edificios muy flexibles. & Se congela $C_d^*$ en su valor a 5 s y el programa muestra un aviso. & NCh433:2026, Tabla 10 (definida hasta $T_n = 5$ s). \\
+6 & Afirmó la correspondencia grado--$f'_c$ ``según NCh170:2016'' sin citar la tabla, y omitió G55 y G60. & La tabla de trazabilidad mostraba el valor como no verificado; el grupo consiguió la norma. & Se citó la Tabla 1 y se agregaron G55 y G60. & NCh170:2016, 4.1, Tabla 1. \\
+\bottomrule
+\end{longtable}
+\end{document}
